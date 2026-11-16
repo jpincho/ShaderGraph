@@ -116,7 +116,7 @@ bool GetOutputSymbol ( const sgNode *Node, const unsigned PinIndex, const sgShad
 			return false;
 			}
 
-		unsigned ConstantIndex = IndexConnection->OutputNode->ConstantValue.Unsigned;
+		unsigned ConstantIndex = IndexConnection->OutputNode->ConstantValue.Value.Unsigned;
 		if ( ConstantIndex >= Node->ArrayCount )
 			{
 			LOG_ERROR ( "Uniform array '%s' index %u is outside the array", Node->Name, ConstantIndex );

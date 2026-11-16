@@ -203,7 +203,7 @@ sgNodeHandle sgAddConstant ( const sgGraphHandle GraphHandle, const sgValue Valu
 	sgNode *Node = CreateNode ( Graph, NULL, sgNodeType_Constant );
 	if ( Node == NULL )
 		return sgNodeHandle_Invalid;
-	Node->ConstantValue.Type = Value.Type;
+	Node->ConstantValue.Value.Type = Value.Type;
 	if ( sgSetConstantNodeValue ( GraphHandle, GetHandleFromNode ( Node ), Value ) == false )
 		{
 		sgRemoveNode ( GraphHandle, GetHandleFromNode ( Node ) );
@@ -318,7 +318,7 @@ bool sgSetConstantNodeValue ( const sgGraphHandle GraphHandle, const sgNodeHandl
 			LOG_ERROR ( "Unhandled value type" );
 			return false;
 		}
-	if ( CopyValue ( &Value, &Node->ConstantValue ) == false )
+	if ( CopyValue ( &Value, &Node->ConstantValue.Value ) == false )
 		return false;
 	return true;
 	}
@@ -331,7 +331,7 @@ bool sgGetConstantNodeValue ( const sgGraphHandle GraphHandle, const sgNodeHandl
 	sgNode *Node = GetNodeFromHandle ( NodeHandle );
 	if ( Node->Type != sgNodeType_Constant )
 		return false;
-	return CopyValue ( &Node->ConstantValue, Value );
+	return CopyValue ( &Node->ConstantValue.Value, Value );
 	}
 
 sgNodeHandle sgAddFragmentColor ( const sgGraphHandle GraphHandle )

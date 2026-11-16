@@ -54,7 +54,10 @@ struct sgNode
 			{
 			unsigned BoneCount;
 			} Skinning;
-		sgValue ConstantValue;
+		struct ShaderGraphInternal
+			{
+			sgValue Value;
+			} ConstantValue;
 		};
 	bool UsedInShaderStage[2];// Indexed with sgShaderStage enum values
 	char TopoColor; // 0 = unvisited, 1 = visiting, 2 = visited

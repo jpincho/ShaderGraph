@@ -79,36 +79,36 @@ bool AddGLSLBody_Constant ( StringBuilder *Body, const sgNode *Node, const sgSha
 	switch ( Node->Outputs[0].ValueType )
 		{
 		case sgValueType_Float:
-			WroteValue = AppendGLSLFloat ( Body, Node->ConstantValue.Float );
+			WroteValue = AppendGLSLFloat ( Body, Node->ConstantValue.Value.Float );
 			break;
 		case sgValueType_Unsigned:
-			WroteValue = StringBuilder_Appendf ( Body, "%uu", Node->ConstantValue.Unsigned );
+			WroteValue = StringBuilder_Appendf ( Body, "%uu", Node->ConstantValue.Value.Unsigned );
 			break;
 		case sgValueType_UVec2:
-			WroteValue = StringBuilder_Appendf ( Body, "uvec2 ( %uu, %uu )", Node->ConstantValue.UVec2[0], Node->ConstantValue.UVec2[1] );
+			WroteValue = StringBuilder_Appendf ( Body, "uvec2 ( %uu, %uu )", Node->ConstantValue.Value.UVec2[0], Node->ConstantValue.Value.UVec2[1] );
 			break;
 		case sgValueType_UVec3:
-			WroteValue = StringBuilder_Appendf ( Body, "uvec3 ( %uu, %uu, %uu )", Node->ConstantValue.UVec3[0], Node->ConstantValue.UVec3[1], Node->ConstantValue.UVec3[2] );
+			WroteValue = StringBuilder_Appendf ( Body, "uvec3 ( %uu, %uu, %uu )", Node->ConstantValue.Value.UVec3[0], Node->ConstantValue.Value.UVec3[1], Node->ConstantValue.Value.UVec3[2] );
 			break;
 		case sgValueType_UVec4:
 			WroteValue = StringBuilder_Appendf ( Body, "uvec4 ( %uu, %uu, %uu, %uu )",
-			                                     Node->ConstantValue.UVec4[0], Node->ConstantValue.UVec4[1],
-			                                     Node->ConstantValue.UVec4[2], Node->ConstantValue.UVec4[3] );
+			                                     Node->ConstantValue.Value.UVec4[0], Node->ConstantValue.Value.UVec4[1],
+			                                     Node->ConstantValue.Value.UVec4[2], Node->ConstantValue.Value.UVec4[3] );
 			break;
 		case sgValueType_Mat3:
-			WroteValue = AppendGLSLFloats ( Body, Node->ConstantValue.Matrix3, 9, "mat3 ( ", " )" );
+			WroteValue = AppendGLSLFloats ( Body, Node->ConstantValue.Value.Matrix3, 9, "mat3 ( ", " )" );
 			break;
 		case sgValueType_Vec2:
-			WroteValue = AppendGLSLFloats ( Body, Node->ConstantValue.Vec2, 2, "vec2 ( ", " )" );
+			WroteValue = AppendGLSLFloats ( Body, Node->ConstantValue.Value.Vec2, 2, "vec2 ( ", " )" );
 			break;
 		case sgValueType_Vec3:
-			WroteValue = AppendGLSLFloats ( Body, Node->ConstantValue.Vec3, 3, "vec3 ( ", " )" );
+			WroteValue = AppendGLSLFloats ( Body, Node->ConstantValue.Value.Vec3, 3, "vec3 ( ", " )" );
 			break;
 		case sgValueType_Vec4:
-			WroteValue = AppendGLSLFloats ( Body, Node->ConstantValue.Vec4, 4, "vec4 ( ", " )" );
+			WroteValue = AppendGLSLFloats ( Body, Node->ConstantValue.Value.Vec4, 4, "vec4 ( ", " )" );
 			break;
 		case sgValueType_Mat4:
-			WroteValue = AppendGLSLFloats ( Body, Node->ConstantValue.Matrix4, 16, "mat4 ( ", " )" );
+			WroteValue = AppendGLSLFloats ( Body, Node->ConstantValue.Value.Matrix4, 16, "mat4 ( ", " )" );
 			break;
 		default:
 			break;
