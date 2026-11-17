@@ -129,6 +129,10 @@ static bool EmitNodeStatement ( StringBuilder *Body, const sgNode *Node, const s
 			return AddGLSLBody_VertexPosition ( Body, Node, Stage );
 		case sgNodeType_FragmentColor:
 			return AddGLSLBody_FragmentColor ( Body, Node, Stage );
+		case sgNodeType_Vec3ToVec4:
+			return AddGLSLBody_Vec3ToVec4 ( Body, Node, Stage );
+		case sgNodeType_FormMVP:
+			return AddGLSLBody_FormMVP ( Body, Node, Stage );
 		case sgNodeType_Invalid:
 			LOG_ERROR ( "Unsupported node type '%s'", sgStringifyNodeType ( Node->Type ) );
 			return false;

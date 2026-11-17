@@ -552,6 +552,44 @@ sgNodeHandle sgAddFragmentColor ( const sgGraphHandle GraphHandle )
 	return Graph->FragmentColorNode;
 	}
 
+sgNodeHandle sgAddVec3ToVec4 ( const sgGraphHandle GraphHandle )
+	{
+	sgGraph *Graph = GetGraphFromHandle ( GraphHandle );
+	if ( Graph == NULL )
+		return sgNodeHandle_Invalid;
+	sgNode *Node = CreateNode ( Graph, "Vec3ToVec4", sgNodeType_Vec3ToVec4 );
+	if ( Node == NULL )
+		return sgNodeHandle_Invalid;
+	SetPin ( &Node->Inputs[0], "Vec3", sgValueType_Vec3 );
+	SetPin ( &Node->Inputs[1], "W", sgValueType_Float );
+	Node->InputCount = 2;
+	SetPin ( &Node->Outputs[0], "Vec4", sgValueType_Vec4 );
+	Node->OutputCount = 1;
+	return GetHandleFromNode ( Node );
+	}
+
+sgNodeHandle sgAddFormMVP ( const sgGraphHandle GraphHandle, const sgNodeHandle ModelHandle, const sgNodeHandle ViewHandle, const sgNodeHandle ProjectionHandle )
+	{
+	sgGraph *Graph = GetGraphFromHandle ( GraphHandle );
+	if ( Graph == NULL )
+		return sgNodeHandle_Invalid;
+	sgNode *Node = CreateNode ( Graph, "FormMVP", sgNodeType_FormMVP );
+	if ( Node == NULL )
+		return sgNodeHandle_Invalid;
+	SetPin ( &Node->Inputs[0], "Model", sgValueType_Mat4 );
+	SetPin ( &Node->Inputs[1], "View", sgValueType_Mat4 );
+	SetPin ( &Node->Inputs[2], "Projection", sgValueType_Mat4 );
+	sgNodeHandle NodeHandle = GetHandleFromNode ( Node );
+	Node->InputCount = 3;
+	SetPin ( &Node->Outputs[0], "MVP", sgValueType_Mat4 );
+	Node->OutputCount = 1;
+
+	sgAddConnection ( GraphHandle, ModelHandle, 0, NodeHandle, 0 );
+	sgAddConnection ( GraphHandle, ViewHandle, 0, NodeHandle, 1 );
+	sgAddConnection ( GraphHandle, ProjectionHandle, 0, NodeHandle, 2 );
+	return NodeHandle;
+	}
+
 bool sgRemoveNode ( const sgGraphHandle GraphHandle, const sgNodeHandle NodeHandle )
 	{
 	if ( IsValidNode ( GraphHandle, NodeHandle ) == false )
@@ -853,6 +891,8 @@ const char *sgStringifyNodeType ( const sgNodeType Value )
 			STRINGIFY ( BlinnPhong );
 			STRINGIFY ( VertexPosition );
 			STRINGIFY ( FragmentColor );
+			STRINGIFY ( Vec3ToVec4 );
+			STRINGIFY ( FormMVP );
 		}
 #undef STRINGIFY
 	return "Unknown sgNodeType";

@@ -18,3 +18,5 @@ bool AddGLSLDeclaration_BlinnPhong ( StringBuilder *Body, const sgNode *Node, co
 bool AddGLSLBody_BlinnPhong ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage );
 bool AddGLSLBody_VertexPosition ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage );
 bool AddGLSLBody_FragmentColor ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage );
+bool AddGLSLBody_Vec3ToVec4 ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage );
+bool AddGLSLBody_FormMVP ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage );

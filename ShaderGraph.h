@@ -33,7 +33,9 @@ typedef enum
 	sgNodeType_NormalMap,
 	sgNodeType_BlinnPhong,
 	sgNodeType_VertexPosition,
-	sgNodeType_FragmentColor
+	sgNodeType_FragmentColor,
+	sgNodeType_Vec3ToVec4,
+	sgNodeType_FormMVP
 	} sgNodeType;
 
 typedef enum
@@ -107,6 +109,8 @@ sgNodeHandle sgAddTBN ( const sgGraphHandle GraphHandle );
 sgNodeHandle sgAddNormalMap ( const sgGraphHandle GraphHandle );
 sgNodeHandle sgAddVertexPosition ( const sgGraphHandle GraphHandle );
 sgNodeHandle sgAddFragmentColor ( const sgGraphHandle GraphHandle );
+sgNodeHandle sgAddVec3ToVec4 ( const sgGraphHandle GraphHandle );
+sgNodeHandle sgAddFormMVP ( const sgGraphHandle GraphHandle, const sgNodeHandle ModelHandle, const sgNodeHandle ViewHandle, const sgNodeHandle ProjectionHandle );
 
 bool sgRemoveNode ( const sgGraphHandle GraphHandle, const sgNodeHandle NodeHandle );
 unsigned sgGetNodeCount ( const sgGraphHandle GraphHandle );
