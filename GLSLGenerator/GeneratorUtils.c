@@ -35,17 +35,6 @@ const char *sgValueTypeToGLSL ( const sgValueType Type )
 		}
 	}
 
-static bool SymbolFits ( char *Buffer, const unsigned BufferSize, const int Written )
-	{
-	if ( ( Written < 0 ) || ( ( unsigned ) Written >= BufferSize ) )
-		{
-		if ( BufferSize > 0 )
-			Buffer[0] = '\0';
-		return false;
-		}
-	return true;
-	}
-
 bool GetOutputSymbolName ( StringBuilder *SymbolName, const sgNode *Node, const unsigned PinIndex, const sgShaderStage Stage )
 	{
 	if ( ( Node == NULL ) || ( SymbolName == NULL ) || ( PinIndex >= Node->OutputCount ) )
@@ -87,67 +76,3 @@ bool GetInputSymbolName ( StringBuilder *SymbolName, const sgNode *Node, const u
 		return false;
 	return GetOutputSymbolName ( SymbolName, Connection->OutputNode, Connection->OutputPinIndex, Stage );
 	}
-
-
-	// TODO REMOVE THESE TWO FUNCTIONS
-bool GetOutputSymbol ( const sgNode *Node, const unsigned PinIndex, const sgShaderStage Stage, char *Buffer, const unsigned BufferSize )
-	{
-	if ( ( Node == NULL ) || ( Buffer == NULL ) || ( BufferSize == 0 ) || ( PinIndex >= Node->OutputCount ) )
-		{
-		if ( ( Buffer != NULL ) && ( BufferSize > 0 ) )
-			Buffer[0] = '\0';
-		return false;
-		}
-	if ( Node->Type == sgNodeType_Attribute )
-		{
-		if ( Stage == sgStage_Fragment )
-			return SymbolFits ( Buffer, BufferSize, snprintf ( Buffer, BufferSize, "v_%s", Node->Name ) );
-		return SymbolFits ( Buffer, BufferSize, snprintf ( Buffer, BufferSize, "%s", Node->Name ) );
-		}
-	if ( Node->Type == sgNodeType_Uniform )
-		{
-		if ( Node->ArrayCount == 0 )
-			return SymbolFits ( Buffer, BufferSize, snprintf ( Buffer, BufferSize, "%s", Node->Name ) );
-
-		const sgConnection *IndexConnection = ( Node->InputCount > 0 ) ? Node->Inputs[0].InputConnection : NULL;
-		if ( ( IndexConnection == NULL ) || ( IndexConnection->OutputNode == NULL ) )
-			{
-			Buffer[0] = '\0';
-			return false;
-			}
-
-		unsigned ConstantIndex = IndexConnection->OutputNode->ConstantValue.Value.Unsigned;
-		if ( ConstantIndex >= Node->ArrayCount )
-			{
-			LOG_ERROR ( "Uniform array '%s' index %u is outside the array", Node->Name, ConstantIndex );
-			Buffer[0] = '\0';
-			return false;
-			}
-		if ( Node->Outputs[0].ValueType == sgValueType_Sampler2D )
-			{
-			return SymbolFits ( Buffer, BufferSize, snprintf ( Buffer, BufferSize, "%s[%u]", Node->Name, ConstantIndex ) );
-			}
-
-		char Index[128];
-		if ( GetInputSymbol ( Node, 0, Stage, Index, sizeof ( Index ) ) == false )
-			{
-			Buffer[0] = '\0';
-			return false;
-			}
-		return SymbolFits ( Buffer, BufferSize, snprintf ( Buffer, BufferSize, "%s[int ( %s )]", Node->Name, Index ) );
-		}
-	if ( Node->OutputCount > 1 )
-		return SymbolFits ( Buffer, BufferSize, snprintf ( Buffer, BufferSize, "n%u_%s", Node->NodeID, Node->Outputs[PinIndex].PinName ) );
-	return SymbolFits ( Buffer, BufferSize, snprintf ( Buffer, BufferSize, "n%u", Node->NodeID ) );
-	}
-
-bool GetInputSymbol ( const sgNode *Node, const unsigned PinIndex, const sgShaderStage Stage, char *Buffer, const unsigned BufferSize )
-	{
-	if ( ( Node == NULL ) || ( PinIndex >= Node->InputCount ) )
-		return false;
-	const sgConnection *Connection = Node->Inputs[PinIndex].InputConnection;
-	if ( Connection == NULL )
-		return false;
-	return GetOutputSymbol ( Connection->OutputNode, Connection->OutputPinIndex, Stage, Buffer, BufferSize );
-	}
-

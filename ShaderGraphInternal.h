@@ -97,11 +97,11 @@ static inline sgNodeHandle GetHandleFromNode ( const sgNode *Node )
 	return ( const sgNodeHandle ) Node;
 	}
 
+sgNode *CreateNode ( sgGraph *Graph, const char *Name, const sgNodeType Type );
 void CopyString ( char *Dest, const unsigned DestSize, const char *Src );
 bool IsValidNode ( const sgGraphHandle GraphHandle, const sgNodeHandle NodeHandle );
 bool IsTakenShaderName ( const sgGraph *Graph, const char *Name, const sgNode *Except );
 void SetPin ( sgInternalPin *Pin, const char *Name, const sgValueType Type );
-sgNode *CreateNode ( sgGraph *Graph, const char *Name, const sgNodeType Type );
 bool CopyValue ( const sgValue *Origin, sgValue *Destination );
 void DestroyNodePinArrays ( sgNode *Node );
 void RemoveConnectionAtIndex ( sgGraph *Graph, const unsigned Index );
@@ -110,3 +110,11 @@ int CanReachForward ( const sgNode *From, const sgNode *Target, PointerArray *Vi
 int WouldCreateCycle ( const sgNode *Source, const sgNode *Destination );
 bool NodeInputsConnected ( const sgNode *Node );
 bool ValidateReachableSubgraph ( const sgNode *Node, PointerArray *Visiting, PointerArray *Visited );
+bool IsValidSwizzle ( const char *Swizzle, const sgValueType InputType, const sgValueType OutputType );
+sgValueType AdditionOutputType ( const sgValueType A, const sgValueType B );
+sgValueType MultiplyOutputType ( const sgValueType A, const sgValueType B );
+unsigned VectorComponentCount ( const sgValueType Type );
+bool IsFloatVector ( const sgValueType Type );
+bool IsUnsignedVector ( const sgValueType Type );
+bool IsSquareMatrix ( const sgValueType Type );
+bool IsNumericValue ( const sgValueType Type );

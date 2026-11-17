@@ -1,4 +1,5 @@
 #include "../ShaderGraph.h"
+#include "../GLSLGenerator/GLSLGenerator.h"
 #include "TestUtils/GLSLangCheck.h"
 #include <Platform/Logger.h>
 #include <stdlib.h>

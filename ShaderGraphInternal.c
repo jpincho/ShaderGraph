@@ -1,6 +1,24 @@
 #include "ShaderGraphInternal.h"
 #include <string.h>
 
+sgNode *CreateNode ( sgGraph *Graph, const char *Name, const sgNodeType Type )
+	{
+	if ( Graph == NULL )
+		return NULL;
+	sgNode *NewNode = calloc ( 1, sizeof ( sgNode ) );
+	if ( NewNode == NULL )
+		return NULL;
+	NewNode->Type = Type;
+	NewNode->NodeID = Graph->NextNodeID++;
+	CopyString ( NewNode->Name, sizeof ( NewNode->Name ), Name );
+	if ( PointerArray_AddAtEnd ( &Graph->Nodes, NewNode ) == false )
+		{
+		free ( NewNode );
+		return NULL;
+		}
+	return NewNode;
+	}
+
 void CopyString ( char *Dest, const unsigned DestSize, const char *Src )
 	{
 	if ( ( Dest == NULL ) || ( DestSize == 0 ) )
@@ -220,3 +238,124 @@ bool ValidateReachableSubgraph ( const sgNode *Node, PointerArray *Visiting, Poi
 		return false;
 	return true;
 	}
+
+bool IsValidSwizzle ( const char *Swizzle, const sgValueType InputType, const sgValueType OutputType )
+	{
+	const unsigned InputComponents = VectorComponentCount ( InputType );
+	const unsigned OutputComponents = VectorComponentCount ( OutputType );
+	if ( ( InputComponents == 0 ) || ( OutputComponents == 0 ) )
+		return false;
+	if ( IsFloatVector ( InputType ) != IsFloatVector ( OutputType ) )
+		return false;
+
+	const char *Sets[3] = { "xyzw", "rgba", "stpq" };
+	int ActiveSet = -1;
+	unsigned Length = 0;
+	for ( const char *Cursor = Swizzle; *Cursor != '\0'; ++Cursor )
+		{
+		if ( Length >= 4 )
+			return false;
+		int Component = -1;
+		int SetIndex = -1;
+		for ( int CandidateSet = 0; ( Component < 0 ) && ( CandidateSet < 3 ); ++CandidateSet )
+			{
+			for ( int Index = 0; Index < 4; ++Index )
+				{
+				if ( Sets[CandidateSet][Index] == *Cursor )
+					{
+					Component = Index;
+					SetIndex = CandidateSet;
+					break;
+					}
+				}
+			}
+		if ( Component < 0 )
+			return false;
+		if ( ( unsigned ) Component >= InputComponents )
+			return false;
+		if ( ActiveSet < 0 )
+			ActiveSet = SetIndex;
+		else if ( ActiveSet != SetIndex )
+			return false;
+		++Length;
+		}
+	return Length == OutputComponents;
+	}
+
+sgValueType AdditionOutputType ( const sgValueType A, const sgValueType B )
+	{
+	if ( ( A == B ) && IsNumericValue ( A ) )
+		return A;
+	if ( ( A == sgValueType_Float ) && ( IsFloatVector ( B ) || IsSquareMatrix ( B ) ) )
+		return B;
+	if ( ( B == sgValueType_Float ) && ( IsFloatVector ( A ) || IsSquareMatrix ( A ) ) )
+		return A;
+	if ( ( A == sgValueType_Unsigned ) && IsUnsignedVector ( B ) )
+		return B;
+	if ( ( B == sgValueType_Unsigned ) && IsUnsignedVector ( A ) )
+		return A;
+	return sgValueType_Void;
+	}
+
+sgValueType MultiplyOutputType ( const sgValueType A, const sgValueType B )
+	{
+	if ( ( A == sgValueType_Mat4 ) && ( B == sgValueType_Mat4 ) )
+		return sgValueType_Mat4;
+	if ( ( A == sgValueType_Mat4 ) && ( B == sgValueType_Vec4 ) )
+		return sgValueType_Vec4;
+	if ( ( A == sgValueType_Mat3 ) && ( B == sgValueType_Mat3 ) )
+		return sgValueType_Mat3;
+	if ( ( A == sgValueType_Mat3 ) && ( B == sgValueType_Vec3 ) )
+		return sgValueType_Vec3;
+	if ( ( A == sgValueType_Float ) && ( IsFloatVector ( B ) || IsSquareMatrix ( B ) ) )
+		return B;
+	if ( ( B == sgValueType_Float ) && ( IsFloatVector ( A ) || IsSquareMatrix ( A ) ) )
+		return A;
+	if ( ( A == B ) && ( IsFloatVector ( A ) || IsUnsignedVector ( A ) ) )
+		return A;
+	return sgValueType_Void;
+	}
+
+unsigned VectorComponentCount ( const sgValueType Type )
+	{
+	switch ( Type )
+		{
+		case sgValueType_Float:
+		case sgValueType_Unsigned:
+			return 1;
+		case sgValueType_Vec2:
+		case sgValueType_UVec2:
+			return 2;
+		case sgValueType_Vec3:
+		case sgValueType_UVec3:
+			return 3;
+		case sgValueType_Vec4:
+		case sgValueType_UVec4:
+			return 4;
+		default:
+			return 0;
+		}
+	}
+
+bool IsFloatVector ( const sgValueType Type )
+	{
+	return ( Type == sgValueType_Float ) || ( Type == sgValueType_Vec2 ) || ( Type == sgValueType_Vec3 ) || ( Type == sgValueType_Vec4 );
+	}
+
+bool IsUnsignedVector ( const sgValueType Type )
+	{
+	return ( Type == sgValueType_Unsigned ) || ( Type == sgValueType_UVec2 ) || ( Type == sgValueType_UVec3 ) || ( Type == sgValueType_UVec4 );
+	}
+
+bool IsSquareMatrix ( const sgValueType Type )
+	{
+	return ( Type == sgValueType_Mat3 ) || ( Type == sgValueType_Mat4 );
+	}
+
+bool IsNumericValue ( const sgValueType Type )
+	{
+	return IsFloatVector ( Type ) || IsUnsignedVector ( Type ) || IsSquareMatrix ( Type );
+	}
+
+
+
