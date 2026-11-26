@@ -602,7 +602,7 @@ bool sgRemoveNode ( const sgGraphHandle GraphHandle, const sgNodeHandle NodeHand
 	if ( Graph->FragmentColorNode == NodeHandle )
 		Graph->FragmentColorNode = sgNodeHandle_Invalid;
 	const int Index = PointerArray_Find ( &Graph->Nodes, Node );
-	PointerArray_RemoveAt ( &Graph->Nodes, ( unsigned ) Index );
+	PointerArray_RemoveAndShift ( &Graph->Nodes, ( unsigned ) Index );
 	DestroyNodePinArrays ( Node );
 	free ( Node );
 	return true;
@@ -750,7 +750,7 @@ bool sgAddConnection ( const sgGraphHandle GraphHandle, const sgNodeHandle Sourc
 		}
 	if ( PointerArray_AddAtEnd ( &SourceNode->Outputs[SourcePinIndex].OutputConnections, Connection ) == false )
 		{
-		PointerArray_RemoveAt ( &Graph->Connections, Graph->Connections.Count - 1 );
+		PointerArray_RemoveAndShift ( &Graph->Connections, Graph->Connections.Count - 1 );
 		free ( Connection );
 		return false;
 		}

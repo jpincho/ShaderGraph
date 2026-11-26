@@ -135,11 +135,11 @@ void RemoveConnectionAtIndex ( sgGraph *Graph, const unsigned Index )
 		{
 		const int ConnectionIndex = PointerArray_Find ( &OutputNode->Outputs[Connection->OutputPinIndex].OutputConnections, Connection );
 		if ( ConnectionIndex != -1 )
-			PointerArray_RemoveAt ( &OutputNode->Outputs[Connection->OutputPinIndex].OutputConnections, ( unsigned ) ConnectionIndex );
+			PointerArray_RemoveAndShift ( &OutputNode->Outputs[Connection->OutputPinIndex].OutputConnections, ( unsigned ) ConnectionIndex );
 		}
 
 	free ( Connection );
-	PointerArray_RemoveAt ( &Graph->Connections, Index );
+	PointerArray_RemoveAndShift ( &Graph->Connections, Index );
 	}
 
 void RemoveAllConnectionsAtNode ( sgGraph *Graph, const sgNode *Target )
@@ -219,7 +219,7 @@ bool ValidateReachableSubgraph ( const sgNode *Node, PointerArray *Visiting, Poi
 	if ( NodeInputsConnected ( Node ) == false )
 		{
 		LOG_ERROR ( "Node '%s' has unconnected inputs", Node->Name );
-		PointerArray_RemoveAt ( Visiting, Visiting->Count - 1 );
+		PointerArray_RemoveAndShift ( Visiting, Visiting->Count - 1 );
 		return false;
 		}
 
@@ -228,12 +228,12 @@ bool ValidateReachableSubgraph ( const sgNode *Node, PointerArray *Visiting, Poi
 		const sgConnection *Connection = Node->Inputs[PinIndex].InputConnection;
 		if ( ValidateReachableSubgraph ( Connection->OutputNode, Visiting, Visited ) == false )
 			{
-			PointerArray_RemoveAt ( Visiting, Visiting->Count - 1 );
+			PointerArray_RemoveAndShift ( Visiting, Visiting->Count - 1 );
 			return false;
 			}
 		}
 
-	PointerArray_RemoveAt ( Visiting, Visiting->Count - 1 );
+	PointerArray_RemoveAndShift ( Visiting, Visiting->Count - 1 );
 	if ( PointerArray_AddAtEnd ( Visited, ( void * ) Node ) == false )
 		return false;
 	return true;
