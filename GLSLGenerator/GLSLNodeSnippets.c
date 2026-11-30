@@ -380,9 +380,9 @@ bool AddGLSLBody_Skinning ( StringBuilder *Body, const sgNode *Node, const sgSha
 	                             InputSymbols[2].Data, InputSymbols[3].Data,
 	                             InputSymbols[2].Data, InputSymbols[3].Data,
 	                             InputSymbols[2].Data, InputSymbols[3].Data ) == false )
-		return false;
+		goto OnError;
 	if ( StringBuilder_Appendf ( Body, "	vec3 %s = ( n%u_Skin * vec4 ( %s, 1.0 ) ).xyz;\n", OutputSymbolPosition.Data, Node->NodeID, InputSymbols[0].Data ) == false )
-		return false;
+		goto OnError;
 	if ( StringBuilder_Appendf ( Body, "	vec3 %s = mat3 ( n%u_Skin ) * %s;\n", OutputSymbolNormal.Data, Node->NodeID, InputSymbols[1].Data ) == false )
 		goto OnError;
 	Result = true;
