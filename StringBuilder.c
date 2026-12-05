@@ -1,6 +1,7 @@
 #include "StringBuilder.h"
 #include <Platform/Platform.h>
 #include <Platform/ArrayUtils.h>
+#include <Platform/MemoryUtils.h>
 #include <limits.h>
 
 #if defined ( PLATFORM_COMPILER_GNU)
@@ -47,7 +48,7 @@ bool StringBuilder_Reserve ( StringBuilder *Builder, const unsigned NeededCapaci
 			}
 		NewCapacity *= 2;
 		}
-	if ( Memory_Realloc ( ( void ** ) &Builder->Data, NewCapacity ) == false )
+	if ( MemoryUtils_Realloc ( ( void ** ) &Builder->Data, NewCapacity ) == false )
 		return false;
 	Builder->Capacity = NewCapacity;
 	return true;
@@ -60,7 +61,7 @@ void StringBuilder_ShrinkToFit ( StringBuilder *Builder )
 	const unsigned Needed = Builder->Length + 1;
 	if ( Builder->Capacity == Needed )
 		return;
-	if ( Memory_Realloc ( ( void ** ) &Builder->Data, Needed ) == false )
+	if ( MemoryUtils_Realloc ( ( void ** ) &Builder->Data, Needed ) == false )
 		return;
 	Builder->Capacity = Needed;
 	Builder->Data[Builder->Length] = '\0';
