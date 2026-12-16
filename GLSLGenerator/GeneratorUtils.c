@@ -76,3 +76,14 @@ bool GetInputSymbolName ( StringBuilder *SymbolName, const sgNode *Node, const u
 		return false;
 	return GetOutputSymbolName ( SymbolName, Connection->OutputNode, Connection->OutputPinIndex, Stage );
 	}
+
+sgNode *GetFirstNodeOfTypeInStage ( const sgGraph *Graph, const sgNodeType Type, const sgShaderStage Stage )
+	{
+	for ( unsigned Index = 0; Index < Graph->Nodes.Count; ++Index )
+		{
+		sgNode *Node = ( sgNode* ) PointerArray_Get ( &Graph->Nodes, Index );
+		if ( ( Node->Type == Type ) && ( Node->UsedInShaderStage[Stage] == true ) )
+			return Node;
+		}
+	return NULL;
+	}

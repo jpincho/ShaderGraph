@@ -147,16 +147,6 @@ static const char *InterpolationPrefix ( const sgValueType Type )
 	return "";
 	}
 
-static sgNode *GetFirstNodeOfTypeInStage ( const sgGraph *Graph, const sgNodeType Type, const sgShaderStage Stage )
-	{
-	for ( unsigned Index = 0; Index < Graph->Nodes.Count; ++Index )
-		{
-		sgNode *Node = ( sgNode* ) PointerArray_Get ( &Graph->Nodes, Index );
-		if ( ( Node->Type == Type ) && NodeUsedInStage ( Node, Stage ) )
-			return Node;
-		}
-	return NULL;
-	}
 
 static bool AppendDeclarations ( StringBuilder *Header, const sgGraph *Graph, const sgShaderStage Stage )
 	{
