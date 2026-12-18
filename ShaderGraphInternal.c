@@ -202,40 +202,51 @@ bool NodeInputsConnected ( const sgNode *Node )
 	return true;
 	}
 
-bool ValidateReachableSubgraph ( const sgNode *Node, PointerArray *Visiting, PointerArray *Visited )
+/**
+ * Clears the visiting flag for the entire graph
+ */
+void ClearVisitingStates ( const sgGraph *Graph )
+	{
+	for ( unsigned Index = 0; Index < Graph->Nodes.Count; ++Index )
+		{
+		sgNode *Node = ( sgNode* ) PointerArray_Get ( &Graph->Nodes, Index );
+		Node->VisitingState = Unvisited;
+		}
+	}
+
+/**
+ * Checks if a node is reachable from some shader input. This function recursively traverses from the provided node to its inputs until it finds one that has no inputs at all ( assumed to be a shader inpupt )
+ */
+bool ValidateReachableSubgraph ( sgNode *Node )
 	{
 	if ( Node == NULL )
 		return false;
-	if ( PointerArray_Find ( Visited, ( void * ) Node ) != -1 )
+	if ( Node->VisitingState == Visited )
 		return true;
-	if ( PointerArray_Find ( Visiting, ( void * ) Node ) != -1 )
+	if ( Node->VisitingState == Visiting )
 		{
 		LOG_ERROR ( "Cycle detected involving node '%s'", Node->Name );
 		return false;
 		}
-	if ( PointerArray_AddAtEnd ( Visiting, ( void * ) Node ) == false )
-		return false;
-
+	Node->VisitingState = Visiting;
 	if ( NodeInputsConnected ( Node ) == false )
 		{
 		LOG_ERROR ( "Node '%s' has unconnected inputs", Node->Name );
-		PointerArray_RemoveAndShift ( Visiting, Visiting->Count - 1 );
+		Node->VisitingState = Unvisited;
 		return false;
 		}
 
 	for ( unsigned PinIndex = 0; PinIndex < Node->InputCount; ++PinIndex )
 		{
 		const sgConnection *Connection = Node->Inputs[PinIndex].InputConnection;
-		if ( ValidateReachableSubgraph ( Connection->OutputNode, Visiting, Visited ) == false )
+		if ( ValidateReachableSubgraph ( Connection->OutputNode ) == false )
 			{
-			PointerArray_RemoveAndShift ( Visiting, Visiting->Count - 1 );
+			Node->VisitingState = Unvisited;
 			return false;
 			}
 		}
 
-	PointerArray_RemoveAndShift ( Visiting, Visiting->Count - 1 );
-	if ( PointerArray_AddAtEnd ( Visited, ( void * ) Node ) == false )
-		return false;
+	Node->VisitingState = Visited;
 	return true;
 	}
 

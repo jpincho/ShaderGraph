@@ -584,9 +584,13 @@ sgNodeHandle sgAddFormMVP ( const sgGraphHandle GraphHandle, const sgNodeHandle 
 	SetPin ( &Node->Outputs[0], "MVP", sgValueType_Mat4 );
 	Node->OutputCount = 1;
 
-	sgAddConnection ( GraphHandle, ModelHandle, 0, NodeHandle, 0 );
-	sgAddConnection ( GraphHandle, ViewHandle, 0, NodeHandle, 1 );
-	sgAddConnection ( GraphHandle, ProjectionHandle, 0, NodeHandle, 2 );
+	if ( ( sgAddConnection ( GraphHandle, ModelHandle, 0, NodeHandle, 0 ) == false ) ||
+	        ( sgAddConnection ( GraphHandle, ViewHandle, 0, NodeHandle, 1 ) == false ) ||
+	        ( sgAddConnection ( GraphHandle, ProjectionHandle, 0, NodeHandle, 2 ) == false ) )
+		{
+		sgRemoveNode ( GraphHandle, NodeHandle );
+		return sgNodeHandle_Invalid;
+		}
 	return NodeHandle;
 	}
 
@@ -769,6 +773,8 @@ bool sgRemoveConnection ( const sgGraphHandle GraphHandle, const sgNodeHandle So
 		return false;
 	sgNode *SourceNode = GetNodeFromHandle ( SourceNodeHandle );
 	sgNode *DestinationNode = GetNodeFromHandle ( DestinationNodeHandle );
+	if ( ( SourcePinIndex >= SourceNode->OutputCount ) || ( DestinationPinIndex >= DestinationNode->InputCount ) )
+		return false;
 
 	for ( unsigned Index = 0; Index < Graph->Connections.Count; ++Index )
 		{
@@ -850,20 +856,14 @@ bool sgValidateGraph ( const sgGraphHandle GraphHandle )
 	if ( IsValid == false )
 		return false;
 
-	PointerArray Visiting;
-	PointerArray Visited;
-	PointerArray_Initialize ( &Visiting );
-	PointerArray_Initialize ( &Visited );
-
-	if ( ValidateReachableSubgraph ( GetNodeFromHandle ( Graph->VertexPositionNode ), &Visiting, &Visited ) == false )
+	ClearVisitingStates ( Graph );
+	if ( ValidateReachableSubgraph ( GetNodeFromHandle ( Graph->VertexPositionNode ) ) == false )
 		IsValid = false;
-	PointerArray_Clear ( &Visiting );
-	PointerArray_Clear ( &Visited );
-	if ( ValidateReachableSubgraph ( GetNodeFromHandle ( Graph->FragmentColorNode ), &Visiting, &Visited ) == false )
+	ClearVisitingStates ( Graph );
+	if ( ValidateReachableSubgraph ( GetNodeFromHandle ( Graph->FragmentColorNode ) ) == false )
 		IsValid = false;
+	ClearVisitingStates ( Graph );
 
-	PointerArray_Destroy ( &Visiting );
-	PointerArray_Destroy ( &Visited );
 	return IsValid;
 	}
 

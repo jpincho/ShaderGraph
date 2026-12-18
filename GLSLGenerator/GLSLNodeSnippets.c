@@ -65,55 +65,48 @@ static bool AppendGLSLFloats ( StringBuilder *Body, const float *Values, const u
 	return StringBuilder_Append ( Body, Suffix );
 	}
 
+static bool AppendGLSLBody_Constant ( StringBuilder *Body, const sgNode *Node )
+	{
+	switch ( Node->Outputs[0].ValueType )
+		{
+		case sgValueType_Float:
+			return AppendGLSLFloat ( Body, Node->ConstantValue.Value.Float );
+		case sgValueType_Unsigned:
+			return StringBuilder_Appendf ( Body, "%uu", Node->ConstantValue.Value.Unsigned );
+		case sgValueType_UVec2:
+			return StringBuilder_Appendf ( Body, "uvec2 ( %uu, %uu )", Node->ConstantValue.Value.UVec2[0], Node->ConstantValue.Value.UVec2[1] );
+		case sgValueType_UVec3:
+			return StringBuilder_Appendf ( Body, "uvec3 ( %uu, %uu, %uu )", Node->ConstantValue.Value.UVec3[0], Node->ConstantValue.Value.UVec3[1], Node->ConstantValue.Value.UVec3[2] );
+		case sgValueType_UVec4:
+			return StringBuilder_Appendf ( Body, "uvec4 ( %uu, %uu, %uu, %uu )",
+			                                Node->ConstantValue.Value.UVec4[0], Node->ConstantValue.Value.UVec4[1],
+			                                Node->ConstantValue.Value.UVec4[2], Node->ConstantValue.Value.UVec4[3] );
+		case sgValueType_Mat3:
+			return AppendGLSLFloats ( Body, Node->ConstantValue.Value.Matrix3, 9, "mat3 ( ", " )" );
+		case sgValueType_Vec2:
+			return AppendGLSLFloats ( Body, Node->ConstantValue.Value.Vec2, 2, "vec2 ( ", " )" );
+		case sgValueType_Vec3:
+			return AppendGLSLFloats ( Body, Node->ConstantValue.Value.Vec3, 3, "vec3 ( ", " )" );
+		case sgValueType_Vec4:
+			return AppendGLSLFloats ( Body, Node->ConstantValue.Value.Vec4, 4, "vec4 ( ", " )" );
+		case sgValueType_Mat4:
+			return AppendGLSLFloats ( Body, Node->ConstantValue.Value.Matrix4, 16, "mat4 ( ", " )" );
+		default:
+			break;
+		}
+	return false;
+	}
+
 bool AddGLSLBody_Constant ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
 	{
 	bool Result = false;
-	StringBuilder OutputSymbol;
+	StringBuilder OutputSymbol = {0};
 	StringBuilder_Initialize ( &OutputSymbol );
 	if ( GetOutputSymbolName ( &OutputSymbol, Node, 0, Stage ) == false )
 		goto OnError;
 	if ( StringBuilder_Appendf ( Body, "	%s %s = ", sgValueTypeToGLSL ( Node->Outputs[0].ValueType ), OutputSymbol.Data ) == false )
 		goto OnError;
-
-	bool WroteValue = false;
-	switch ( Node->Outputs[0].ValueType )
-		{
-		case sgValueType_Float:
-			WroteValue = AppendGLSLFloat ( Body, Node->ConstantValue.Value.Float );
-			break;
-		case sgValueType_Unsigned:
-			WroteValue = StringBuilder_Appendf ( Body, "%uu", Node->ConstantValue.Value.Unsigned );
-			break;
-		case sgValueType_UVec2:
-			WroteValue = StringBuilder_Appendf ( Body, "uvec2 ( %uu, %uu )", Node->ConstantValue.Value.UVec2[0], Node->ConstantValue.Value.UVec2[1] );
-			break;
-		case sgValueType_UVec3:
-			WroteValue = StringBuilder_Appendf ( Body, "uvec3 ( %uu, %uu, %uu )", Node->ConstantValue.Value.UVec3[0], Node->ConstantValue.Value.UVec3[1], Node->ConstantValue.Value.UVec3[2] );
-			break;
-		case sgValueType_UVec4:
-			WroteValue = StringBuilder_Appendf ( Body, "uvec4 ( %uu, %uu, %uu, %uu )",
-			                                     Node->ConstantValue.Value.UVec4[0], Node->ConstantValue.Value.UVec4[1],
-			                                     Node->ConstantValue.Value.UVec4[2], Node->ConstantValue.Value.UVec4[3] );
-			break;
-		case sgValueType_Mat3:
-			WroteValue = AppendGLSLFloats ( Body, Node->ConstantValue.Value.Matrix3, 9, "mat3 ( ", " )" );
-			break;
-		case sgValueType_Vec2:
-			WroteValue = AppendGLSLFloats ( Body, Node->ConstantValue.Value.Vec2, 2, "vec2 ( ", " )" );
-			break;
-		case sgValueType_Vec3:
-			WroteValue = AppendGLSLFloats ( Body, Node->ConstantValue.Value.Vec3, 3, "vec3 ( ", " )" );
-			break;
-		case sgValueType_Vec4:
-			WroteValue = AppendGLSLFloats ( Body, Node->ConstantValue.Value.Vec4, 4, "vec4 ( ", " )" );
-			break;
-		case sgValueType_Mat4:
-			WroteValue = AppendGLSLFloats ( Body, Node->ConstantValue.Value.Matrix4, 16, "mat4 ( ", " )" );
-			break;
-		default:
-			break;
-		}
-	if ( WroteValue == false )
+	if ( AppendGLSLBody_Constant ( Body, Node ) == false )
 		goto OnError;
 	if ( StringBuilder_Append ( Body, ";\n" ) == false )
 		goto OnError;
@@ -127,8 +120,8 @@ OnError:
 bool AddGLSLBody_TextureSample ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
 	{
 	bool Result = false;
-	StringBuilder OutputSymbol;
-	StringBuilder InputSymbols[2];
+	StringBuilder OutputSymbol = {0};
+	StringBuilder InputSymbols[2] = {0};
 	StringBuilder_Initialize ( &OutputSymbol );
 	for ( unsigned InputIndex = 0; InputIndex < 2; ++InputIndex )
 		StringBuilder_Initialize ( &InputSymbols[InputIndex] );
@@ -157,8 +150,8 @@ OnError:
 bool AddGLSLBody_Multiplication ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
 	{
 	bool Result = false;
-	StringBuilder OutputSymbol;
-	StringBuilder InputSymbols[2];
+	StringBuilder OutputSymbol = {0};
+	StringBuilder InputSymbols[2] = {0};
 	StringBuilder_Initialize ( &OutputSymbol );
 	for ( unsigned InputIndex = 0; InputIndex < 2; ++InputIndex )
 		StringBuilder_Initialize ( &InputSymbols[InputIndex] );
@@ -187,8 +180,8 @@ OnError:
 bool AddGLSLBody_Addition ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
 	{
 	bool Result = false;
-	StringBuilder OutputSymbol;
-	StringBuilder InputSymbols[2];
+	StringBuilder OutputSymbol = {0};
+	StringBuilder InputSymbols[2] = {0};
 	StringBuilder_Initialize ( &OutputSymbol );
 	for ( unsigned InputIndex = 0; InputIndex < 2; ++InputIndex )
 		StringBuilder_Initialize ( &InputSymbols[InputIndex] );
@@ -217,8 +210,8 @@ OnError:
 bool AddGLSLBody_Normalize ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
 	{
 	bool Result = false;
-	StringBuilder OutputSymbol;
-	StringBuilder Input1;
+	StringBuilder OutputSymbol = {0};
+	StringBuilder Input1 = {0};
 	StringBuilder_Initialize ( &OutputSymbol );
 	StringBuilder_Initialize ( &Input1 );
 	if ( GetOutputSymbolName ( &OutputSymbol, Node, 0, Stage ) == false )
@@ -238,8 +231,8 @@ OnError:
 bool AddGLSLBody_ComposeVec ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
 	{
 	bool Result = false;
-	StringBuilder OutputSymbol;
-	StringBuilder InputSymbols[4];
+	StringBuilder OutputSymbol = {0};
+	StringBuilder InputSymbols[4] = {0};
 	StringBuilder_Initialize ( &OutputSymbol );
 	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
 		StringBuilder_Initialize ( &InputSymbols[InputIndex] );
@@ -252,22 +245,19 @@ bool AddGLSLBody_ComposeVec ( StringBuilder *Body, const sgNode *Node, const sgS
 			goto OnError;
 		}
 
-	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
-		{
-		if ( GetInputSymbolName ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
-			goto OnError;
-		}
-
 	const char *GLSLType = sgValueTypeToGLSL ( Node->Outputs[0].ValueType );
 	bool WroteValue = false;
 	switch ( Node->InputCount )
 		{
 		case 2:
 			WroteValue = StringBuilder_Appendf ( Body, "	%s %s = %s ( %s, %s );\n", GLSLType, OutputSymbol.Data, GLSLType, InputSymbols[0].Data, InputSymbols[1].Data );
+			break;
 		case 3:
 			WroteValue = StringBuilder_Appendf ( Body, "	%s %s = %s ( %s, %s, %s );\n", GLSLType, OutputSymbol.Data, GLSLType, InputSymbols[0].Data, InputSymbols[1].Data, InputSymbols[2].Data );
+			break;
 		case 4:
 			WroteValue = StringBuilder_Appendf ( Body, "	%s %s = %s ( %s, %s, %s, %s );\n", GLSLType, OutputSymbol.Data, GLSLType, InputSymbols[0].Data, InputSymbols[1].Data, InputSymbols[2].Data, InputSymbols[3].Data );
+			break;
 		}
 	if ( WroteValue == false )
 		goto OnError;
@@ -286,8 +276,8 @@ OnError:
 bool AddGLSLBody_Swizzle ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
 	{
 	bool Result = false;
-	StringBuilder OutputSymbol;
-	StringBuilder InputSymbol;
+	StringBuilder OutputSymbol = {0};
+	StringBuilder InputSymbol = {0};
 	StringBuilder_Initialize ( &OutputSymbol );
 	StringBuilder_Initialize ( &InputSymbol );
 
@@ -310,8 +300,8 @@ OnError:
 bool AddGLSLBody_Mat3Cast ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
 	{
 	bool Result = false;
-	StringBuilder OutputSymbol;
-	StringBuilder InputSymbol;
+	StringBuilder OutputSymbol = {0};
+	StringBuilder InputSymbol = {0};
 	StringBuilder_Initialize ( &OutputSymbol );
 	StringBuilder_Initialize ( &InputSymbol );
 
@@ -352,8 +342,8 @@ bool AddGLSLDeclaration_Skinning ( StringBuilder *Body, const sgNode *Node, cons
 bool AddGLSLBody_Skinning ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
 	{
 	bool Result = false;
-	StringBuilder OutputSymbolPosition, OutputSymbolNormal;
-	StringBuilder InputSymbols[SG_MAX_INPUTS];
+	StringBuilder OutputSymbolPosition = {0}, OutputSymbolNormal = {0};
+	StringBuilder InputSymbols[SG_MAX_INPUTS] = {0};
 	StringBuilder_Initialize ( &OutputSymbolPosition );
 	StringBuilder_Initialize ( &OutputSymbolNormal );
 	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
@@ -400,8 +390,8 @@ OnError:
 bool AddGLSLBody_TBN ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
 	{
 	bool Result = false;
-	StringBuilder OutputSymbol;
-	StringBuilder InputSymbols[SG_MAX_INPUTS];
+	StringBuilder OutputSymbol = {0};
+	StringBuilder InputSymbols[SG_MAX_INPUTS] = {0};
 	StringBuilder_Initialize ( &OutputSymbol );
 
 	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
@@ -434,8 +424,8 @@ OnError:
 bool AddGLSLBody_NormalMap ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
 	{
 	bool Result = false;
-	StringBuilder OutputSymbol;
-	StringBuilder InputSymbols[SG_MAX_INPUTS];
+	StringBuilder OutputSymbol = {0};
+	StringBuilder InputSymbols[SG_MAX_INPUTS] = {0};
 	StringBuilder_Initialize ( &OutputSymbol );
 
 	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
@@ -486,8 +476,8 @@ bool AddGLSLDeclaration_BlinnPhong ( StringBuilder *Body, const sgNode *Node, co
 bool AddGLSLBody_BlinnPhong ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
 	{
 	bool Result = false;
-	StringBuilder OutputSymbol;
-	StringBuilder InputSymbols[SG_MAX_INPUTS];
+	StringBuilder OutputSymbol = {0};
+	StringBuilder InputSymbols[SG_MAX_INPUTS] = {0};
 	StringBuilder_Initialize ( &OutputSymbol );
 
 	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
@@ -529,7 +519,7 @@ bool AddGLSLBody_VertexPosition ( StringBuilder *Body, const sgNode *Node, const
 		return true;
 
 	bool Result = false;
-	StringBuilder InputSymbols[SG_MAX_INPUTS];
+	StringBuilder InputSymbols[SG_MAX_INPUTS] = {0};
 
 	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
 		StringBuilder_Initialize ( &InputSymbols[InputIndex] );
@@ -559,7 +549,7 @@ bool AddGLSLBody_FragmentColor ( StringBuilder *Body, const sgNode *Node, const 
 		return true;
 
 	bool Result = false;
-	StringBuilder InputSymbols[SG_MAX_INPUTS];
+	StringBuilder InputSymbols[SG_MAX_INPUTS] = {0};
 
 	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
 		StringBuilder_Initialize ( &InputSymbols[InputIndex] );
@@ -586,11 +576,12 @@ OnError:
 bool AddGLSLBody_Vec3ToVec4 ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
 	{
 	bool Result = false;
-	StringBuilder OutputSymbol;
-	StringBuilder InputSymbols[SG_MAX_INPUTS];
+	StringBuilder OutputSymbol = {0};
+	StringBuilder InputSymbols[SG_MAX_INPUTS] = {0};
 
 	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
 		StringBuilder_Initialize ( &InputSymbols[InputIndex] );
+	StringBuilder_Initialize ( &OutputSymbol );
 
 	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
 		{
@@ -598,24 +589,27 @@ bool AddGLSLBody_Vec3ToVec4 ( StringBuilder *Body, const sgNode *Node, const sgS
 			goto OnError;
 		}
 
-	StringBuilder_Initialize ( &OutputSymbol );
 	if ( GetOutputSymbolName ( &OutputSymbol, Node, 0, Stage ) == false )
 		goto OnError;
 	if ( StringBuilder_Appendf ( Body, "	%s %s = vec4 ( %s.xyz, %s );\n", sgValueTypeToGLSL ( Node->Outputs[0].ValueType ), OutputSymbol.Data, InputSymbols[0].Data, InputSymbols[1].Data ) == false )
 		goto OnError;
 	Result = true;
 OnError:
+	StringBuilder_Destroy ( &OutputSymbol );
+	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
+		StringBuilder_Destroy ( &InputSymbols[InputIndex] );
 	return Result;
 	}
 
 bool AddGLSLBody_FormMVP ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
 	{
 	bool Result = false;
-	StringBuilder OutputSymbol;
-	StringBuilder InputSymbols[SG_MAX_INPUTS];
+	StringBuilder OutputSymbol = {0};
+	StringBuilder InputSymbols[SG_MAX_INPUTS] = {0};
 
 	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
 		StringBuilder_Initialize ( &InputSymbols[InputIndex] );
+	StringBuilder_Initialize ( &OutputSymbol );
 
 	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
 		{
@@ -623,12 +617,14 @@ bool AddGLSLBody_FormMVP ( StringBuilder *Body, const sgNode *Node, const sgShad
 			goto OnError;
 		}
 
-	StringBuilder_Initialize ( &OutputSymbol );
 	if ( GetOutputSymbolName ( &OutputSymbol, Node, 0, Stage ) == false )
 		goto OnError;
 	if ( StringBuilder_Appendf ( Body, "	%s %s = %s * %s * %s;\n", sgValueTypeToGLSL ( Node->Outputs[0].ValueType ), OutputSymbol.Data, InputSymbols[2].Data, InputSymbols[1].Data, InputSymbols[0].Data ) == false )
 		goto OnError;
 	Result = true;
 OnError:
+	StringBuilder_Destroy ( &OutputSymbol );
+	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
+		StringBuilder_Destroy ( &InputSymbols[InputIndex] );
 	return Result;
 	}

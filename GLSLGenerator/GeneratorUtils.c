@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 
+bool GetInputSymbolName ( StringBuilder *SymbolName, const sgNode *Node, const unsigned PinIndex, const sgShaderStage Stage );
+
 const char *sgValueTypeToGLSL ( const sgValueType Type )
 	{
 	switch ( Type )
@@ -55,7 +57,14 @@ bool GetOutputSymbolName ( StringBuilder *SymbolName, const sgNode *Node, const 
 			// If it a simple uniform...
 			if ( Node->ArrayCount == 0 )
 				return StringBuilder_Appendf ( SymbolName, "u_%s", Node->Name );
-			break;
+
+			StringBuilder IndexSymbol = {0};
+			StringBuilder_Initialize ( &IndexSymbol );
+			bool Success = GetInputSymbolName ( &IndexSymbol, Node, 0, Stage );
+			if ( Success )
+				Success = StringBuilder_Appendf ( SymbolName, "u_%s[%s]", Node->Name, IndexSymbol.Data );
+			StringBuilder_Destroy ( &IndexSymbol );
+			return Success;
 			}
 		default:
 			break;
@@ -86,4 +95,81 @@ sgNode *GetFirstNodeOfTypeInStage ( const sgGraph *Graph, const sgNodeType Type,
 			return Node;
 		}
 	return NULL;
+	}
+
+/**
+ * This function recursively visits every connected node that is active in this stage, and adds it to the output array
+ */
+static bool VisitNode ( sgNode *Node, const sgShaderStage Stage, PointerArray *Ordered )
+	{
+	if ( Node == NULL )
+		return true;
+	if ( Node->UsedInShaderStage[Stage] == false )
+		return true;
+	if ( Node->VisitingState == Visited )
+		return true;
+	if ( Node->VisitingState == Visiting )
+		{
+		LOG_ERROR ( "Cycle detected while ordering node '%s'", Node->Name );
+		return false;
+		}
+
+	Node->VisitingState = Visiting;
+	for ( unsigned PinIndex = 0; PinIndex < Node->InputCount; ++PinIndex )
+		{
+		const sgConnection *Connection = Node->Inputs[PinIndex].InputConnection;
+		if ( ( Connection != NULL ) && ( VisitNode ( Connection->OutputNode, Stage, Ordered ) == false ) )
+			return false;
+		}
+	Node->VisitingState = Visited;
+	return PointerArray_AddAtEnd ( Ordered, Node );
+	}
+
+/**
+ * Gets an ordered array of all the nodes used in a specific shader stage
+ */
+bool BuildUsedNodeArray ( const sgGraph *Graph, const sgShaderStage Stage, PointerArray *Ordered )
+	{
+	ClearVisitingStates ( Graph );
+
+	for ( unsigned Index = 0; Index < Graph->Nodes.Count; ++Index )
+		{
+		sgNode *Node = ( sgNode* ) PointerArray_Get ( &Graph->Nodes, Index );
+		if ( VisitNode ( Node, Stage, Ordered ) == false )
+			return false;
+		}
+	return true;
+	}
+
+void ClearUsedNodeFlagsInGraph ( sgGraph *Graph )
+	{
+	for ( unsigned Index = 0; Index < Graph->Nodes.Count; ++Index )
+		{
+		sgNode *Node = ( sgNode* ) PointerArray_Get ( &Graph->Nodes, Index );
+		Node->UsedInShaderStage[sgStage_Vertex] = false;
+		Node->UsedInShaderStage[sgStage_Fragment] = false;
+		}
+	}
+
+static void MarkUsedNodes ( sgNode *Node, const sgShaderStage Stage )
+	{
+	if ( Node == NULL )
+		return;
+	if ( Node->UsedInShaderStage[Stage] )
+		return;
+	Node->UsedInShaderStage[Stage] = true;
+
+	for ( unsigned PinIndex = 0; PinIndex < Node->InputCount; ++PinIndex )
+		{
+		const sgConnection *Connection = Node->Inputs[PinIndex].InputConnection;
+		if ( Connection != NULL )
+			MarkUsedNodes ( Connection->OutputNode, Stage );
+		}
+	}
+
+void MarkUsedNodesInGraph ( sgGraph *Graph )
+	{
+	ClearUsedNodeFlagsInGraph ( Graph );
+	MarkUsedNodes ( GetNodeFromHandle ( Graph->VertexPositionNode ), sgStage_Vertex );
+	MarkUsedNodes ( GetNodeFromHandle ( Graph->FragmentColorNode ), sgStage_Fragment );
 	}

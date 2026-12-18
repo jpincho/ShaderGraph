@@ -16,82 +16,6 @@ static unsigned EncodeGLSLVersion ( const unsigned Major, unsigned Minor )
 	return Encoded;
 	}
 
-static bool NodeUsedInStage ( const sgNode *Node, const sgShaderStage Stage )
-	{
-	return ( Node != NULL ) && Node->UsedInShaderStage[Stage];
-	}
-
-static void ClearStageUsage ( sgGraph *Graph )
-	{
-	for ( unsigned Index = 0; Index < Graph->Nodes.Count; ++Index )
-		{
-		sgNode *Node = ( sgNode* ) PointerArray_Get ( &Graph->Nodes, Index );
-		Node->UsedInShaderStage[sgStage_Vertex] = false;
-		Node->UsedInShaderStage[sgStage_Fragment] = false;
-		}
-	}
-
-static void MarkDependencies ( sgNode *Node, const sgShaderStage Stage )
-	{
-	if ( Node == NULL )
-		return;
-	if ( Node->UsedInShaderStage[Stage] )
-		return;
-	Node->UsedInShaderStage[Stage] = true;
-
-	for ( unsigned PinIndex = 0; PinIndex < Node->InputCount; ++PinIndex )
-		{
-		const sgConnection *Connection = Node->Inputs[PinIndex].InputConnection;
-		if ( Connection != NULL )
-			MarkDependencies ( Connection->OutputNode, Stage );
-		}
-	}
-
-static void ClearTopoColors ( const sgGraph *Graph )
-	{
-	for ( unsigned Index = 0; Index < Graph->Nodes.Count; ++Index )
-		{
-		sgNode *Node = ( sgNode* ) PointerArray_Get ( &Graph->Nodes, Index );
-		Node->TopoColor = 0;
-		}
-	}
-
-static bool TopoVisit ( sgNode *Node, const sgShaderStage Stage, PointerArray *Ordered )
-	{
-	if ( ( Node == NULL ) || ( NodeUsedInStage ( Node, Stage ) == false ) )
-		return true;
-	if ( Node->TopoColor == 2 )
-		return true;
-	if ( Node->TopoColor == 1 )
-		{
-		LOG_ERROR ( "Cycle detected while ordering node '%s'", Node->Name );
-		return false;
-		}
-
-	Node->TopoColor = 1;
-	for ( unsigned PinIndex = 0; PinIndex < Node->InputCount; ++PinIndex )
-		{
-		const sgConnection *Connection = Node->Inputs[PinIndex].InputConnection;
-		if ( ( Connection != NULL ) && ( TopoVisit ( Connection->OutputNode, Stage, Ordered ) == false ) )
-			return false;
-		}
-	Node->TopoColor = 2;
-	return PointerArray_AddAtEnd ( Ordered, Node );
-	}
-
-static bool BuildTopoOrder ( const sgGraph *Graph, const sgShaderStage Stage, PointerArray *Ordered )
-	{
-	ClearTopoColors ( Graph );
-
-	for ( unsigned Index = 0; Index < Graph->Nodes.Count; ++Index )
-		{
-		sgNode *Node = ( sgNode* ) PointerArray_Get ( &Graph->Nodes, Index );
-		if ( TopoVisit ( Node, Stage, Ordered ) == false )
-			return false;
-		}
-	return true;
-	}
-
 static bool EmitNodeStatement ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
 	{
 	switch ( Node->Type )
@@ -147,7 +71,6 @@ static const char *InterpolationPrefix ( const sgValueType Type )
 	return "";
 	}
 
-
 static bool AppendDeclarations ( StringBuilder *Header, const sgGraph *Graph, const sgShaderStage Stage )
 	{
 	unsigned AttributeLocation = 0;
@@ -155,7 +78,8 @@ static bool AppendDeclarations ( StringBuilder *Header, const sgGraph *Graph, co
 	for ( unsigned Index = 0; Index < Graph->Nodes.Count; ++Index )
 		{
 		const sgNode *Node = ( sgNode* ) PointerArray_Get ( &Graph->Nodes, Index );
-		if ( NodeUsedInStage ( Node, Stage ) == false )
+		ASSERT_FAIL ( Node != NULL );
+		if ( Node->UsedInShaderStage[Stage] == false )
 			continue;
 
 		if ( Node->Type == sgNodeType_Attribute )
@@ -232,14 +156,14 @@ static char *BuildVertexShaderSource ( const sgGraph *Graph, const GLSLGenerator
 	{
 	PointerArray Ordered;
 	PointerArray_Initialize ( &Ordered );
-	if ( BuildTopoOrder ( Graph, sgStage_Vertex, &Ordered ) == false )
+	if ( BuildUsedNodeArray ( Graph, sgStage_Vertex, &Ordered ) == false )
 		{
 		PointerArray_Destroy ( &Ordered );
 		return NULL;
 		}
 
-	StringBuilder Source;
-	StringBuilder OutputName;
+	StringBuilder Source = {0};
+	StringBuilder OutputName = {0};
 	StringBuilder_Initialize ( &Source );
 	StringBuilder_Initialize ( &OutputName );
 
@@ -251,7 +175,8 @@ static char *BuildVertexShaderSource ( const sgGraph *Graph, const GLSLGenerator
 	for ( unsigned Index = 0; Index < Ordered.Count; ++Index )
 		{
 		const sgNode *Node = ( sgNode* ) PointerArray_Get ( &Ordered, Index );
-		if ( NodeUsedInStage ( Node, sgStage_Vertex ) == false )
+		ASSERT_FAIL ( Node != NULL );
+		if ( Node->UsedInShaderStage[sgStage_Vertex] == false )
 			continue;
 		if ( EmitNodeStatement ( &Source, Node, sgStage_Vertex ) == false )
 			goto OnError;
@@ -290,7 +215,7 @@ static char *BuildFragmentShaderSource ( const sgGraph *Graph, const GLSLGenerat
 	{
 	PointerArray Ordered;
 	PointerArray_Initialize ( &Ordered );
-	if ( BuildTopoOrder ( Graph, sgStage_Fragment, &Ordered ) == false )
+	if ( BuildUsedNodeArray ( Graph, sgStage_Fragment, &Ordered ) == false )
 		{
 		PointerArray_Destroy ( &Ordered );
 		return NULL;
@@ -306,7 +231,8 @@ static char *BuildFragmentShaderSource ( const sgGraph *Graph, const GLSLGenerat
 	for ( unsigned Index = 0; Index < Ordered.Count; ++Index )
 		{
 		const sgNode *Node = ( sgNode* ) PointerArray_Get ( &Ordered, Index );
-		if ( NodeUsedInStage ( Node, sgStage_Fragment ) == false )
+		ASSERT_FAIL ( Node != NULL );
+		if ( Node->UsedInShaderStage[sgStage_Fragment] == false )
 			continue;
 		if ( EmitNodeStatement ( &Source, Node, sgStage_Fragment ) == false )
 			goto OnError;
@@ -345,9 +271,7 @@ bool sgGenerateGLSL ( const sgGraphHandle GraphHandle, const GLSLGeneratorOption
 		return false;
 
 	sgGraph *Graph = GetGraphFromHandle ( GraphHandle );
-	ClearStageUsage ( Graph );
-	MarkDependencies ( GetNodeFromHandle ( Graph->VertexPositionNode ), sgStage_Vertex );
-	MarkDependencies ( GetNodeFromHandle ( Graph->FragmentColorNode ), sgStage_Fragment );
+	MarkUsedNodesInGraph ( Graph );
 
 	for ( unsigned Index = 0; Index < Graph->Nodes.Count; ++Index )
 		{
@@ -359,8 +283,7 @@ bool sgGenerateGLSL ( const sgGraphHandle GraphHandle, const GLSLGeneratorOption
 	char *VertexShader = BuildVertexShaderSource ( Graph, Options );
 	char *FragmentShader = BuildFragmentShaderSource ( Graph, Options );
 
-	ClearStageUsage ( Graph );
-	ClearTopoColors ( Graph );
+	ClearVisitingStates ( Graph );
 
 	if ( ( VertexShader == NULL ) || ( FragmentShader == NULL ) )
 		{

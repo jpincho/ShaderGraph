@@ -60,7 +60,13 @@ struct sgNode
 			} ConstantValue;
 		};
 	bool UsedInShaderStage[2];// Indexed with sgShaderStage enum values
-	char TopoColor; // 0 = unvisited, 1 = visiting, 2 = visited
+
+	enum
+		{
+		Unvisited = 0,
+		Visiting = 1,
+		Visited = 2
+		} VisitingState; // 0 = unvisited, 1 = visiting, 2 = visited
 	};
 
 typedef struct
@@ -109,7 +115,8 @@ void RemoveAllConnectionsAtNode ( sgGraph *Graph, const sgNode *Target );
 int CanReachForward ( const sgNode *From, const sgNode *Target, PointerArray *Visited );
 int WouldCreateCycle ( const sgNode *Source, const sgNode *Destination );
 bool NodeInputsConnected ( const sgNode *Node );
-bool ValidateReachableSubgraph ( const sgNode *Node, PointerArray *Visiting, PointerArray *Visited );
+void ClearVisitingStates ( const sgGraph *Graph );
+bool ValidateReachableSubgraph ( sgNode *Node );
 bool IsValidSwizzle ( const char *Swizzle, const sgValueType InputType, const sgValueType OutputType );
 sgValueType AdditionOutputType ( const sgValueType A, const sgValueType B );
 sgValueType MultiplyOutputType ( const sgValueType A, const sgValueType B );
