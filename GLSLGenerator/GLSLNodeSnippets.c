@@ -79,8 +79,8 @@ static bool AppendGLSLBody_Constant ( StringBuilder *Body, const sgNode *Node )
 			return StringBuilder_Appendf ( Body, "uvec3 ( %uu, %uu, %uu )", Node->ConstantValue.Value.UVec3[0], Node->ConstantValue.Value.UVec3[1], Node->ConstantValue.Value.UVec3[2] );
 		case sgValueType_UVec4:
 			return StringBuilder_Appendf ( Body, "uvec4 ( %uu, %uu, %uu, %uu )",
-			                                Node->ConstantValue.Value.UVec4[0], Node->ConstantValue.Value.UVec4[1],
-			                                Node->ConstantValue.Value.UVec4[2], Node->ConstantValue.Value.UVec4[3] );
+			                               Node->ConstantValue.Value.UVec4[0], Node->ConstantValue.Value.UVec4[1],
+			                               Node->ConstantValue.Value.UVec4[2], Node->ConstantValue.Value.UVec4[3] );
 		case sgValueType_Mat3:
 			return AppendGLSLFloats ( Body, Node->ConstantValue.Value.Matrix3, 9, "mat3 ( ", " )" );
 		case sgValueType_Vec2:
@@ -95,6 +95,49 @@ static bool AppendGLSLBody_Constant ( StringBuilder *Body, const sgNode *Node )
 			break;
 		}
 	return false;
+	}
+
+static const char *InterpolationPrefix ( const sgValueType Type )
+	{
+	if ( ( Type == sgValueType_Unsigned ) || ( Type == sgValueType_UVec2 ) || ( Type == sgValueType_UVec3 ) || ( Type == sgValueType_UVec4 ) )
+		return "flat ";
+	return "";
+	}
+
+bool AddGLSLDeclaration_Attribute ( StringBuilder *Body, const sgNode *Node, const unsigned AttributeLocation, const sgShaderStage Stage )
+	{
+	if ( Stage == sgStage_Vertex )
+		{
+		if ( StringBuilder_Appendf ( Body, "layout ( location = %u ) in %s a_%s;\n", AttributeLocation, sgValueTypeToGLSL ( Node->Outputs[0].ValueType ), Node->Name ) == false )
+			return false;
+		if ( Node->UsedInShaderStage[sgStage_Fragment] )
+			{
+			if ( StringBuilder_Appendf ( Body, "%sout %s v_%s;\n", InterpolationPrefix ( Node->Outputs[0].ValueType ), sgValueTypeToGLSL ( Node->Outputs[0].ValueType ), Node->Name ) == false )
+				return false;
+			}
+		}
+	else if ( Stage == sgStage_Fragment )
+		{
+		if ( StringBuilder_Appendf ( Body, "%sin %s v_%s;\n", InterpolationPrefix ( Node->Outputs[0].ValueType ), sgValueTypeToGLSL ( Node->Outputs[0].ValueType ), Node->Name ) == false )
+			return false;
+		}
+	return true;
+	}
+
+bool AddGLSLDeclaration_Uniform ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
+	{
+	UNUSED ( Stage );
+	if ( Node->ArrayCount > 0 )
+		{
+		if ( StringBuilder_Appendf ( Body, "uniform %s u_%s[%u];\n", sgValueTypeToGLSL ( Node->Outputs[0].ValueType ), Node->Name, Node->ArrayCount ) == false )
+			return false;
+		}
+	else
+		{
+		if ( StringBuilder_Appendf ( Body, "uniform %s u_%s;\n", sgValueTypeToGLSL ( Node->Outputs[0].ValueType ), Node->Name ) == false )
+			return false;
+		}
+	return true;
 	}
 
 bool AddGLSLBody_Constant ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
@@ -323,24 +366,58 @@ OnError:
 
 bool AddGLSLDeclaration_Skinning ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
 	{
-	if ( ( Body == NULL ) || ( Node == NULL ) || ( Stage != sgStage_Vertex ) || ( Node->Type != sgNodeType_Skinning ) )
+	if ( ( Body == NULL ) || ( Node == NULL ) || ( Node->Type != sgNodeType_Skinning ) )
 		return false;
-	if ( Node->Skinning.BoneCount == 0 )
+
+	if ( Stage == sgStage_Vertex )
 		{
-		LOG_ERROR ( "Skinning node '%s' has a bone count of 0", Node->Name );
-		return false;
+		if ( Node->Skinning.BoneCount == 0 )
+			{
+			LOG_ERROR ( "Skinning node '%s' has a bone count of 0", Node->Name );
+			return false;
+			}
+		if ( StringBuilder_Appendf ( Body,
+		                             "layout ( std140 ) uniform %s\n"
+		                             "{\n"
+		                             "	mat4 u_BoneMatrices[%u];\n"
+		                             "};\n",
+		                             Node->Name,
+		                             Node->Skinning.BoneCount ) == false )
+			return false;
+
+		if ( Node->UsedInShaderStage[sgStage_Fragment] )
+			{
+			for ( unsigned OutputIndex = 0; OutputIndex < Node->OutputCount; ++OutputIndex )
+				{
+				if ( StringBuilder_Appendf ( Body, "out %s v_n%u_%s;\n",
+				                             sgValueTypeToGLSL ( Node->Outputs[OutputIndex].ValueType ),
+				                             Node->NodeID, Node->Outputs[OutputIndex].PinName ) == false )
+					return false;
+				}
+			}
+		return true;
 		}
-	return StringBuilder_Appendf ( Body,
-	                               "layout ( std140 ) uniform %s\n"
-	                               "{\n"
-	                               "	mat4 u_BoneMatrices[%u];\n"
-	                               "};\n",
-	                               Node->Name,
-	                               Node->Skinning.BoneCount );
+
+	if ( Stage == sgStage_Fragment )
+		{
+		for ( unsigned OutputIndex = 0; OutputIndex < Node->OutputCount; ++OutputIndex )
+			{
+			if ( StringBuilder_Appendf ( Body, "in %s v_n%u_%s;\n",
+			                             sgValueTypeToGLSL ( Node->Outputs[OutputIndex].ValueType ),
+			                             Node->NodeID, Node->Outputs[OutputIndex].PinName ) == false )
+				return false;
+			}
+		return true;
+		}
+
+	return false;
 	}
 
 bool AddGLSLBody_Skinning ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
 	{
+	if ( Stage != sgStage_Vertex )
+		return true;
+
 	bool Result = false;
 	StringBuilder OutputSymbolPosition = {0}, OutputSymbolNormal = {0};
 	StringBuilder InputSymbols[SG_MAX_INPUTS] = {0};
@@ -456,6 +533,7 @@ OnError:
 
 bool AddGLSLDeclaration_BlinnPhong ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
 	{
+	ASSERT_FAIL ( Stage == sgStage_Fragment );
 	const char *LightDeclarationsGLSL =
 #include "LightDeclarations.glsl"
 	    ;
@@ -475,6 +553,7 @@ bool AddGLSLDeclaration_BlinnPhong ( StringBuilder *Body, const sgNode *Node, co
 
 bool AddGLSLBody_BlinnPhong ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
 	{
+	ASSERT_FAIL ( Stage == sgStage_Fragment );
 	bool Result = false;
 	StringBuilder OutputSymbol = {0};
 	StringBuilder InputSymbols[SG_MAX_INPUTS] = {0};

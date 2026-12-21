@@ -105,6 +105,7 @@ static inline sgNodeHandle GetHandleFromNode ( const sgNode *Node )
 
 sgNode *CreateNode ( sgGraph *Graph, const char *Name, const sgNodeType Type );
 void CopyString ( char *Dest, const unsigned DestSize, const char *Src );
+bool CompareString ( const char *String1, const char *String2 );
 bool IsValidNode ( const sgGraphHandle GraphHandle, const sgNodeHandle NodeHandle );
 bool IsTakenShaderName ( const sgGraph *Graph, const char *Name, const sgNode *Except );
 void SetPin ( sgInternalPin *Pin, const char *Name, const sgValueType Type );

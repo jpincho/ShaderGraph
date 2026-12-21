@@ -2,6 +2,8 @@
 #include "../StringBuilder.h"
 #include "../ShaderGraphInternal.h"
 
+bool AddGLSLDeclaration_Attribute ( StringBuilder *Body, const sgNode *Node, const unsigned AttributeLocation, const sgShaderStage Stage );
+bool AddGLSLDeclaration_Uniform ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage );
 bool AddGLSLBody_Constant ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage );
 bool AddGLSLBody_TextureSample ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage );
 bool AddGLSLBody_Multiplication ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage );

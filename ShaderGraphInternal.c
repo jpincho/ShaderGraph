@@ -32,6 +32,17 @@ void CopyString ( char *Dest, const unsigned DestSize, const char *Src )
 	Dest[DestSize - 1] = '\0';
 	}
 
+bool CompareString ( const char *String1, const char *String2 )
+	{
+	if ( ( String1 == NULL ) && ( String2 == NULL ) )
+		return true;
+	if ( ( String1 == NULL ) || ( String2 == NULL ) )
+		return false;
+	if ( strcmp ( String1, String2 ) == 0 )
+		return true;
+	return false;
+	}
+
 bool IsValidNode ( const sgGraphHandle GraphHandle, const sgNodeHandle NodeHandle )
 	{
 	sgGraph *Graph = GetGraphFromHandle ( GraphHandle );

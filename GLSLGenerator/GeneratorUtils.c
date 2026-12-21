@@ -66,6 +66,10 @@ bool GetOutputSymbolName ( StringBuilder *SymbolName, const sgNode *Node, const 
 			StringBuilder_Destroy ( &IndexSymbol );
 			return Success;
 			}
+		case sgNodeType_Skinning:
+			if ( Stage == sgStage_Fragment )
+				return StringBuilder_Appendf ( SymbolName, "v_n%u_%s", Node->NodeID, Node->Outputs[PinIndex].PinName );
+			break;
 		default:
 			break;
 		}
@@ -172,4 +176,11 @@ void MarkUsedNodesInGraph ( sgGraph *Graph )
 	ClearUsedNodeFlagsInGraph ( Graph );
 	MarkUsedNodes ( GetNodeFromHandle ( Graph->VertexPositionNode ), sgStage_Vertex );
 	MarkUsedNodes ( GetNodeFromHandle ( Graph->FragmentColorNode ), sgStage_Fragment );
+
+	for ( unsigned Index = 0; Index < Graph->Nodes.Count; ++Index )
+		{
+		sgNode *Node = ( sgNode* ) PointerArray_Get ( &Graph->Nodes, Index );
+		if ( ( Node->Type == sgNodeType_Skinning ) && Node->UsedInShaderStage[sgStage_Fragment] )
+			MarkUsedNodes ( Node, sgStage_Vertex );
+		}
 	}

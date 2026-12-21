@@ -64,74 +64,49 @@ static bool EmitNodeStatement ( StringBuilder *Body, const sgNode *Node, const s
 	return false;
 	}
 
-static const char *InterpolationPrefix ( const sgValueType Type )
-	{
-	if ( ( Type == sgValueType_Unsigned ) || ( Type == sgValueType_UVec2 ) || ( Type == sgValueType_UVec3 ) || ( Type == sgValueType_UVec4 ) )
-		return "flat ";
-	return "";
-	}
-
 static bool AppendDeclarations ( StringBuilder *Header, const sgGraph *Graph, const sgShaderStage Stage )
 	{
 	unsigned AttributeLocation = 0;
-
-	for ( unsigned Index = 0; Index < Graph->Nodes.Count; ++Index )
+	for ( unsigned NodeIndex = 0; NodeIndex < Graph->Nodes.Count; ++NodeIndex )
 		{
-		const sgNode *Node = ( sgNode* ) PointerArray_Get ( &Graph->Nodes, Index );
+		const sgNode *Node = ( sgNode* ) PointerArray_Get ( &Graph->Nodes, NodeIndex );
 		ASSERT_FAIL ( Node != NULL );
 		if ( Node->UsedInShaderStage[Stage] == false )
 			continue;
 
-		if ( Node->Type == sgNodeType_Attribute )
+		switch ( Node->Type )
 			{
-			if ( Stage == sgStage_Vertex )
+			case sgNodeType_Attribute:
 				{
-				if ( StringBuilder_Appendf ( Header, "layout ( location = %u ) in %s a_%s;\n",
-				                             AttributeLocation, sgValueTypeToGLSL ( Node->Outputs[0].ValueType ), Node->Name ) == false )
+				bool Result = AddGLSLDeclaration_Attribute ( Header, Node, AttributeLocation, Stage );
+				if ( Result == false )
 					return false;
 				++AttributeLocation;
-				if ( Node->UsedInShaderStage[sgStage_Fragment] )
-					{
-					if ( StringBuilder_Appendf ( Header, "%sout %s v_%s;\n",
-					                             InterpolationPrefix ( Node->Outputs[0].ValueType ),
-					                             sgValueTypeToGLSL ( Node->Outputs[0].ValueType ), Node->Name ) == false )
-						return false;
-					}
+				break;
 				}
-			else if ( Node->UsedInShaderStage[sgStage_Fragment] )
+			case sgNodeType_Uniform:
 				{
-				if ( StringBuilder_Appendf ( Header, "%sin %s v_%s;\n",
-				                             InterpolationPrefix ( Node->Outputs[0].ValueType ),
-				                             sgValueTypeToGLSL ( Node->Outputs[0].ValueType ), Node->Name ) == false )
+				bool Result = AddGLSLDeclaration_Uniform ( Header, Node, Stage );
+				if ( Result == false )
 					return false;
+				break;
 				}
-			}
-		else if ( Node->Type == sgNodeType_Uniform )
-			{
-			if ( Node->ArrayCount > 0 )
+			case sgNodeType_Skinning:
 				{
-				if ( StringBuilder_Appendf ( Header, "uniform %s u_%s[%u];\n",
-				                             sgValueTypeToGLSL ( Node->Outputs[0].ValueType ), Node->Name, Node->ArrayCount ) == false )
+				bool Result = AddGLSLDeclaration_Skinning ( Header, Node, Stage );
+				if ( Result == false )
 					return false;
+				break;
 				}
-			else
+			case sgNodeType_BlinnPhong:
 				{
-				if ( StringBuilder_Appendf ( Header, "uniform %s u_%s;\n",
-				                             sgValueTypeToGLSL ( Node->Outputs[0].ValueType ), Node->Name ) == false )
+				bool Result = AddGLSLDeclaration_BlinnPhong ( Header, Node, Stage );
+				if ( Result == false )
 					return false;
+				break;
 				}
-			}
-		}
-
-	if ( Stage == sgStage_Vertex )
-		{
-		const sgNode *SkinningNode = GetFirstNodeOfTypeInStage ( Graph, sgNodeType_Skinning, sgStage_Vertex );
-		if ( SkinningNode != NULL )
-			{
-			if ( StringBuilder_Append ( Header, "\n" ) == false )
-				return false;
-			if ( AddGLSLDeclaration_Skinning ( Header, SkinningNode, sgStage_Vertex ) == false )
-				return false;
+			default:
+				break;
 			}
 		}
 
@@ -139,14 +114,6 @@ static bool AppendDeclarations ( StringBuilder *Header, const sgGraph *Graph, co
 		{
 		if ( StringBuilder_Append ( Header, "out vec4 FragColor;\n" ) == false )
 			return false;
-		const sgNode *BlinnPhongNode = GetFirstNodeOfTypeInStage ( Graph, sgNodeType_BlinnPhong, sgStage_Fragment );
-		if ( BlinnPhongNode != NULL )
-			{
-			if ( StringBuilder_Append ( Header, "\n" ) == false )
-				return false;
-			if ( AddGLSLDeclaration_BlinnPhong ( Header, BlinnPhongNode, sgStage_Fragment ) == false )
-				return false;
-			}
 		}
 
 	return true;
@@ -182,19 +149,36 @@ static char *BuildVertexShaderSource ( const sgGraph *Graph, const GLSLGenerator
 			goto OnError;
 		}
 
-	// Adds all varying statements
+	// Adds all varying assignments
 	for ( unsigned Index = 0; Index < Graph->Nodes.Count; ++Index )
 		{
 		const sgNode *Node = ( sgNode* ) PointerArray_Get ( &Graph->Nodes, Index );
-		if ( Node->Type != sgNodeType_Attribute )
-			continue;
 		if ( Node->UsedInShaderStage[sgStage_Fragment] == false )
 			continue;
-		if ( GetOutputSymbolName ( &OutputName, Node, 0, sgStage_Vertex ) == false )
-			goto OnError;
-		if ( StringBuilder_Appendf ( &Source, "\tv_%s = %s;\n", Node->Name, OutputName.Data ) == false )
-			goto OnError;
-		StringBuilder_Destroy ( &OutputName );
+
+		if ( Node->Type == sgNodeType_Attribute )
+			{
+			if ( GetOutputSymbolName ( &OutputName, Node, 0, sgStage_Vertex ) == false )
+				goto OnError;
+			if ( StringBuilder_Appendf ( &Source, "\tv_%s = %s;\n", Node->Name, OutputName.Data ) == false )
+				goto OnError;
+			}
+		else if ( Node->Type == sgNodeType_Skinning )
+			{
+			for ( unsigned OutputIndex = 0; OutputIndex < Node->OutputCount; ++OutputIndex )
+				{
+				StringBuilder VaryingName = {0};
+				StringBuilder_Initialize ( &VaryingName );
+				if ( ( GetOutputSymbolName ( &OutputName, Node, OutputIndex, sgStage_Vertex ) == false ) ||
+				        ( GetOutputSymbolName ( &VaryingName, Node, OutputIndex, sgStage_Fragment ) == false ) ||
+				        ( StringBuilder_Appendf ( &Source, "\t%s = %s;\n", VaryingName.Data, OutputName.Data ) == false ) )
+					{
+					StringBuilder_Destroy ( &VaryingName );
+					goto OnError;
+					}
+				StringBuilder_Destroy ( &VaryingName );
+				}
+			}
 		}
 
 	if ( StringBuilder_Append ( &Source, "}\n" ) == false )

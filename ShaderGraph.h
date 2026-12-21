@@ -111,6 +111,8 @@ sgNodeHandle sgAddVertexPosition ( const sgGraphHandle GraphHandle );
 sgNodeHandle sgAddFragmentColor ( const sgGraphHandle GraphHandle );
 sgNodeHandle sgAddVec3ToVec4 ( const sgGraphHandle GraphHandle );
 sgNodeHandle sgAddFormMVP ( const sgGraphHandle GraphHandle, const sgNodeHandle ModelHandle, const sgNodeHandle ViewHandle, const sgNodeHandle ProjectionHandle );
+sgNodeHandle sgAddMultiplyMat4ByVec4 ( const sgGraphHandle GraphHandle, const sgNodeHandle Matrix, const sgNodeHandle Vector );
+sgNodeHandle sgAddMultiplyMat3ByVec3 ( const sgGraphHandle GraphHandle, const sgNodeHandle Matrix, const sgNodeHandle Vector );
 
 bool sgRemoveNode ( const sgGraphHandle GraphHandle, const sgNodeHandle NodeHandle );
 unsigned sgGetNodeCount ( const sgGraphHandle GraphHandle );

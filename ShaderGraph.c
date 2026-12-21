@@ -594,6 +594,24 @@ sgNodeHandle sgAddFormMVP ( const sgGraphHandle GraphHandle, const sgNodeHandle 
 	return NodeHandle;
 	}
 
+sgNodeHandle sgAddMultiplyMat4ByVec4 ( const sgGraphHandle GraphHandle, const sgNodeHandle Matrix, const sgNodeHandle Vector )
+	{
+	sgNodeHandle Product = sgAddMultiplicationTyped ( GraphHandle, sgValueType_Mat4, sgValueType_Vec4 );
+	if ( ( sgAddConnection ( GraphHandle, Matrix, 0, Product, 0 ) == false ) ||
+	        ( sgAddConnection ( GraphHandle, Vector, 0, Product, 1 ) == false ) )
+		return sgNodeHandle_Invalid;
+	return Product;
+	}
+
+sgNodeHandle sgAddMultiplyMat3ByVec3 ( const sgGraphHandle GraphHandle, const sgNodeHandle Matrix, const sgNodeHandle Vector )
+	{
+	sgNodeHandle Product = sgAddMultiplicationTyped ( GraphHandle, sgValueType_Mat3, sgValueType_Vec3 );
+	if ( ( sgAddConnection ( GraphHandle, Matrix, 0, Product, 0 ) == false ) ||
+	        ( sgAddConnection ( GraphHandle, Vector, 0, Product, 1 ) == false ) )
+		return sgNodeHandle_Invalid;
+	return Product;
+	}
+
 bool sgRemoveNode ( const sgGraphHandle GraphHandle, const sgNodeHandle NodeHandle )
 	{
 	if ( IsValidNode ( GraphHandle, NodeHandle ) == false )
