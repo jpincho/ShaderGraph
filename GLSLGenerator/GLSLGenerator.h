@@ -7,6 +7,7 @@ typedef struct
 		{
 		unsigned Major, Minor;
 		} GLSLVersion;
+	bool AllowInlining;
 	} GLSLGeneratorOptions;
 
 GLSLGeneratorOptions sgGetDefaultGLSLGeneratorOptions ( void );

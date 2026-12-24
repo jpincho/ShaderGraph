@@ -20,7 +20,9 @@ typedef enum
 	sgNodeType_TextureSample,
 
 	sgNodeType_Multiply,
+	sgNodeType_Divide,
 	sgNodeType_Add,
+	sgNodeType_Subtract,
 	sgNodeType_Normalize,
 
 	sgNodeType_ComposeVec2,

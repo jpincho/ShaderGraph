@@ -1,4 +1,5 @@
 #include "GeneratorUtils.h"
+#include "GLSLNodeSnippets.h"
 #include <Platform/Logger.h>
 #include <stdio.h>
 #include <string.h>
@@ -60,7 +61,7 @@ bool GetOutputSymbolName ( StringBuilder *SymbolName, const sgNode *Node, const 
 
 			StringBuilder IndexSymbol = {0};
 			StringBuilder_Initialize ( &IndexSymbol );
-			bool Success = GetInputSymbolName ( &IndexSymbol, Node, 0, Stage );
+			bool Success = GetInputExpression ( &IndexSymbol, Node, 0, Stage );
 			if ( Success )
 				Success = StringBuilder_Appendf ( SymbolName, "u_%s[%s]", Node->Name, IndexSymbol.Data );
 			StringBuilder_Destroy ( &IndexSymbol );
@@ -80,14 +81,14 @@ bool GetOutputSymbolName ( StringBuilder *SymbolName, const sgNode *Node, const 
 	}
 
 
-bool GetInputSymbolName ( StringBuilder *SymbolName, const sgNode *Node, const unsigned PinIndex, const sgShaderStage Stage )
+bool GetInputExpression ( StringBuilder *Expression, const sgNode *Node, const unsigned PinIndex, const sgShaderStage Stage )
 	{
-	if ( ( Node == NULL ) || ( SymbolName == NULL ) || ( PinIndex >= Node->InputCount ) )
+	if ( ( Node == NULL ) || ( Expression == NULL ) || ( PinIndex >= Node->InputCount ) )
 		return false;
 	const sgConnection *Connection = Node->Inputs[PinIndex].InputConnection;
-	if ( Connection == NULL )
+	if ( ( Connection == NULL ) || ( Connection->OutputNode == NULL ) )
 		return false;
-	return GetOutputSymbolName ( SymbolName, Connection->OutputNode, Connection->OutputPinIndex, Stage );
+	return BuildGLSLNodeExpression ( Expression, Connection->OutputNode, Connection->OutputPinIndex, Stage );
 	}
 
 sgNode *GetFirstNodeOfTypeInStage ( const sgGraph *Graph, const sgNodeType Type, const sgShaderStage Stage )

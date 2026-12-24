@@ -67,6 +67,8 @@ struct sgNode
 		Visiting = 1,
 		Visited = 2
 		} VisitingState; // 0 = unvisited, 1 = visiting, 2 = visited
+	bool InlineExpressionInShaderStage[2];
+	bool AllowInlining;
 	};
 
 typedef struct

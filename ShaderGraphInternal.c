@@ -5,6 +5,12 @@ sgNode *CreateNode ( sgGraph *Graph, const char *Name, const sgNodeType Type )
 	{
 	if ( Graph == NULL )
 		return NULL;
+	if ( ( Name != NULL ) && ( IsTakenShaderName ( Graph, Name, NULL ) ) )
+		{
+		LOG_ERROR ( "Shader name '%s' is already used", Name );
+		return NULL;
+		}
+
 	sgNode *NewNode = calloc ( 1, sizeof ( sgNode ) );
 	if ( NewNode == NULL )
 		return NULL;
@@ -16,6 +22,7 @@ sgNode *CreateNode ( sgGraph *Graph, const char *Name, const sgNodeType Type )
 		free ( NewNode );
 		return NULL;
 		}
+	NewNode->AllowInlining = true;
 	return NewNode;
 	}
 

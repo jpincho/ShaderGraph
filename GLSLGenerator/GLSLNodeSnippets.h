@@ -4,10 +4,13 @@
 
 bool AddGLSLDeclaration_Attribute ( StringBuilder *Body, const sgNode *Node, const unsigned AttributeLocation, const sgShaderStage Stage );
 bool AddGLSLDeclaration_Uniform ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage );
+bool BuildGLSLNodeExpression ( StringBuilder *Expression, const sgNode *Node, const unsigned OutputPinIndex, const sgShaderStage Stage );
 bool AddGLSLBody_Constant ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage );
 bool AddGLSLBody_TextureSample ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage );
 bool AddGLSLBody_Multiplication ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage );
+bool AddGLSLBody_Division ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage );
 bool AddGLSLBody_Addition ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage );
+bool AddGLSLBody_Subtraction ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage );
 bool AddGLSLBody_Normalize ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage );
 bool AddGLSLBody_ComposeVec ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage );
 bool AddGLSLBody_Swizzle ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage );

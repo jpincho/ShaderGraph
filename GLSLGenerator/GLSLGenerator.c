@@ -4,7 +4,7 @@
 #include <Platform/Logger.h>
 #include "GLSLNodeSnippets.h"
 #include "GeneratorUtils.h"
-
+#include "InliningUtils.h"
 
 static unsigned EncodeGLSLVersion ( const unsigned Major, unsigned Minor )
 	{
@@ -14,54 +14,6 @@ static unsigned EncodeGLSLVersion ( const unsigned Major, unsigned Minor )
 	if ( Encoded == 0 )
 		return 400;
 	return Encoded;
-	}
-
-static bool EmitNodeStatement ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
-	{
-	switch ( Node->Type )
-		{
-		case sgNodeType_Attribute:
-		case sgNodeType_Uniform:
-			return true;
-		case sgNodeType_Constant:
-			return AddGLSLBody_Constant ( Body, Node, Stage );
-		case sgNodeType_TextureSample:
-			return AddGLSLBody_TextureSample ( Body, Node, Stage );
-		case sgNodeType_Multiply:
-			return AddGLSLBody_Multiplication ( Body, Node, Stage );
-		case sgNodeType_Add:
-			return AddGLSLBody_Addition ( Body, Node, Stage );
-		case sgNodeType_Normalize:
-			return AddGLSLBody_Normalize ( Body, Node, Stage );
-		case sgNodeType_ComposeVec2:
-		case sgNodeType_ComposeVec3:
-		case sgNodeType_ComposeVec4:
-			return AddGLSLBody_ComposeVec ( Body, Node, Stage );
-		case sgNodeType_Swizzle:
-			return AddGLSLBody_Swizzle ( Body, Node, Stage );
-		case sgNodeType_Mat3Cast:
-			return AddGLSLBody_Mat3Cast ( Body, Node, Stage );
-		case sgNodeType_Skinning:
-			return AddGLSLBody_Skinning ( Body, Node, Stage );
-		case sgNodeType_TBN:
-			return AddGLSLBody_TBN ( Body, Node, Stage );
-		case sgNodeType_NormalMap:
-			return AddGLSLBody_NormalMap ( Body, Node, Stage );
-		case sgNodeType_BlinnPhong:
-			return AddGLSLBody_BlinnPhong ( Body, Node, Stage );
-		case sgNodeType_VertexPosition:
-			return AddGLSLBody_VertexPosition ( Body, Node, Stage );
-		case sgNodeType_FragmentColor:
-			return AddGLSLBody_FragmentColor ( Body, Node, Stage );
-		case sgNodeType_Vec3ToVec4:
-			return AddGLSLBody_Vec3ToVec4 ( Body, Node, Stage );
-		case sgNodeType_FormMVP:
-			return AddGLSLBody_FormMVP ( Body, Node, Stage );
-		case sgNodeType_Invalid:
-			LOG_ERROR ( "Unsupported node type '%s'", sgStringifyNodeType ( Node->Type ) );
-			return false;
-		}
-	return false;
 	}
 
 static bool AppendDeclarations ( StringBuilder *Header, const sgGraph *Graph, const sgShaderStage Stage )
@@ -119,6 +71,61 @@ static bool AppendDeclarations ( StringBuilder *Header, const sgGraph *Graph, co
 	return true;
 	}
 
+static bool AppendNodeStatement ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
+	{
+	if ( Node->InlineExpressionInShaderStage[Stage] )
+		return true;
+
+	switch ( Node->Type )
+		{
+		case sgNodeType_Attribute:
+		case sgNodeType_Uniform:
+			return true;
+		case sgNodeType_Constant:
+			return AddGLSLBody_Constant ( Body, Node, Stage );
+		case sgNodeType_TextureSample:
+			return AddGLSLBody_TextureSample ( Body, Node, Stage );
+		case sgNodeType_Multiply:
+			return AddGLSLBody_Multiplication ( Body, Node, Stage );
+		case sgNodeType_Divide:
+			return AddGLSLBody_Division ( Body, Node, Stage );
+		case sgNodeType_Add:
+			return AddGLSLBody_Addition ( Body, Node, Stage );
+		case sgNodeType_Subtract:
+			return AddGLSLBody_Subtraction ( Body, Node, Stage );
+		case sgNodeType_Normalize:
+			return AddGLSLBody_Normalize ( Body, Node, Stage );
+		case sgNodeType_ComposeVec2:
+		case sgNodeType_ComposeVec3:
+		case sgNodeType_ComposeVec4:
+			return AddGLSLBody_ComposeVec ( Body, Node, Stage );
+		case sgNodeType_Swizzle:
+			return AddGLSLBody_Swizzle ( Body, Node, Stage );
+		case sgNodeType_Mat3Cast:
+			return AddGLSLBody_Mat3Cast ( Body, Node, Stage );
+		case sgNodeType_Skinning:
+			return AddGLSLBody_Skinning ( Body, Node, Stage );
+		case sgNodeType_TBN:
+			return AddGLSLBody_TBN ( Body, Node, Stage );
+		case sgNodeType_NormalMap:
+			return AddGLSLBody_NormalMap ( Body, Node, Stage );
+		case sgNodeType_BlinnPhong:
+			return AddGLSLBody_BlinnPhong ( Body, Node, Stage );
+		case sgNodeType_VertexPosition:
+			return AddGLSLBody_VertexPosition ( Body, Node, Stage );
+		case sgNodeType_FragmentColor:
+			return AddGLSLBody_FragmentColor ( Body, Node, Stage );
+		case sgNodeType_Vec3ToVec4:
+			return AddGLSLBody_Vec3ToVec4 ( Body, Node, Stage );
+		case sgNodeType_FormMVP:
+			return AddGLSLBody_FormMVP ( Body, Node, Stage );
+		case sgNodeType_Invalid:
+			LOG_ERROR ( "Unsupported node type '%s'", sgStringifyNodeType ( Node->Type ) );
+			return false;
+		}
+	return false;
+	}
+
 static char *BuildVertexShaderSource ( const sgGraph *Graph, const GLSLGeneratorOptions Options )
 	{
 	PointerArray Ordered;
@@ -145,7 +152,7 @@ static char *BuildVertexShaderSource ( const sgGraph *Graph, const GLSLGenerator
 		ASSERT_FAIL ( Node != NULL );
 		if ( Node->UsedInShaderStage[sgStage_Vertex] == false )
 			continue;
-		if ( EmitNodeStatement ( &Source, Node, sgStage_Vertex ) == false )
+		if ( AppendNodeStatement ( &Source, Node, sgStage_Vertex ) == false )
 			goto OnError;
 		}
 
@@ -218,7 +225,7 @@ static char *BuildFragmentShaderSource ( const sgGraph *Graph, const GLSLGenerat
 		ASSERT_FAIL ( Node != NULL );
 		if ( Node->UsedInShaderStage[sgStage_Fragment] == false )
 			continue;
-		if ( EmitNodeStatement ( &Source, Node, sgStage_Fragment ) == false )
+		if ( AppendNodeStatement ( &Source, Node, sgStage_Fragment ) == false )
 			goto OnError;
 		}
 
@@ -240,6 +247,7 @@ GLSLGeneratorOptions sgGetDefaultGLSLGeneratorOptions ( void )
 	if ( Options.GLSLVersion.Major == 0 )
 		{
 		Options.GLSLVersion.Major = Options.GLSLVersion.Minor = 3;
+		Options.AllowInlining = true;
 		}
 	return Options;
 	}
@@ -257,6 +265,12 @@ bool sgGenerateGLSL ( const sgGraphHandle GraphHandle, const GLSLGeneratorOption
 	sgGraph *Graph = GetGraphFromHandle ( GraphHandle );
 	MarkUsedNodesInGraph ( Graph );
 
+	ClearInlinableNodeFlagsInGraph ( Graph );
+	if ( Options.AllowInlining )
+		{
+		MarkInlinableNodeFlagsInGraph ( Graph, sgStage_Vertex );
+		MarkInlinableNodeFlagsInGraph ( Graph, sgStage_Fragment );
+		}
 	for ( unsigned Index = 0; Index < Graph->Nodes.Count; ++Index )
 		{
 		sgNode *Node = ( sgNode* ) PointerArray_Get ( &Graph->Nodes, Index );

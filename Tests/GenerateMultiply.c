@@ -23,11 +23,13 @@ int main ( void )
 	sgNodeHandle VertexPosition = sgAddVertexPosition ( Graph );
 	sgNodeHandle Albedo = sgAddConstantVec4 ( Graph, 1.0f, 0.5f, 0.25f, 1.0f );
 	sgNodeHandle Tint = sgAddConstantVec4 ( Graph, 0.5f, 0.5f, 0.5f, 1.0f );
+	sgNodeHandle Emission = sgAddConstantVec4 ( Graph, 0.1f, 0.2f, 0.3f, 0.0f );
 	sgNodeHandle Multiply = sgAddMultiplication ( Graph );
+	sgNodeHandle Add = sgAddAddition ( Graph );
 	sgNodeHandle FragmentColor = sgAddFragmentColor ( Graph );
 	if ( ( Position == sgNodeHandle_Invalid ) || ( VertexPosition == sgNodeHandle_Invalid ) ||
-	        ( Albedo == sgNodeHandle_Invalid ) || ( Tint == sgNodeHandle_Invalid ) ||
-	        ( Multiply == sgNodeHandle_Invalid ) || ( FragmentColor == sgNodeHandle_Invalid ) )
+	        ( Albedo == sgNodeHandle_Invalid ) || ( Tint == sgNodeHandle_Invalid ) || ( Emission == sgNodeHandle_Invalid ) ||
+	        ( Multiply == sgNodeHandle_Invalid ) || ( Add == sgNodeHandle_Invalid ) || ( FragmentColor == sgNodeHandle_Invalid ) )
 		{
 		LOG_ERROR ( "Failed to create nodes" );
 		TestResult = -1;
@@ -52,9 +54,21 @@ int main ( void )
 		TestResult = -1;
 		goto End;
 		}
-	if ( sgAddConnection ( Graph, Multiply, 0, FragmentColor, 0 ) == false )
+	if ( sgAddConnection ( Graph, Multiply, 0, Add, 0 ) == false )
 		{
-		LOG_ERROR ( "Failed to connect Multiply to FragmentColor" );
+		LOG_ERROR ( "Failed to connect Multiply to Add" );
+		TestResult = -1;
+		goto End;
+		}
+	if ( sgAddConnection ( Graph, Emission, 0, Add, 1 ) == false )
+		{
+		LOG_ERROR ( "Failed to connect Emission to Add" );
+		TestResult = -1;
+		goto End;
+		}
+	if ( sgAddConnection ( Graph, Add, 0, FragmentColor, 0 ) == false )
+		{
+		LOG_ERROR ( "Failed to connect Add to FragmentColor" );
 		TestResult = -1;
 		goto End;
 		}
@@ -73,9 +87,10 @@ int main ( void )
 		goto End;
 		}
 
-	if ( strstr ( FragmentShader, "*" ) == NULL )
+	if ( ( strstr ( FragmentShader, "*" ) == NULL ) || ( strstr ( FragmentShader, "+" ) == NULL ) ||
+	        ( strstr ( FragmentShader, "\tvec4 n" ) != NULL ) || ( strstr ( FragmentShader, "\tFragColor = (") == NULL ) )
 		{
-		LOG_ERROR ( "Fragment shader missing multiply:\n%s\n", FragmentShader );
+		LOG_ERROR ( "Multiplication and addition were not inlined:\n%s\n", FragmentShader );
 		TestResult = -1;
 		goto End;
 		}

@@ -1,8 +1,138 @@
 #include "GLSLNodeSnippets.h"
 #include "GeneratorUtils.h"
+#include "GLSLGenerator.h"
 #include <Platform/Logger.h>
 #include <stdio.h>
 #include <string.h>
+static bool AppendGLSLBody_Constant ( StringBuilder *Body, const sgNode *Node );
+
+static bool AppendGLSLFunctionCallExpression ( StringBuilder *Expression, const char *FunctionName, const StringBuilder *Inputs, const unsigned InputCount )
+	{
+	if ( StringBuilder_Appendf ( Expression, "%s ( ", FunctionName ) == false )
+		return false;
+	for ( unsigned Index = 0; Index < InputCount; ++Index )
+		{
+		if ( ( Index > 0 ) && ( StringBuilder_Append ( Expression, ", " ) == false ) )
+			return false;
+		if ( StringBuilder_Append ( Expression, Inputs[Index].Data ) == false )
+			return false;
+		}
+	return StringBuilder_Append ( Expression, " )" );
+	}
+
+bool BuildGLSLNodeExpression ( StringBuilder *Expression, const sgNode *Node, const unsigned OutputPinIndex, const sgShaderStage Stage )
+	{
+	if ( ( Expression == NULL ) || ( Node == NULL ) || ( OutputPinIndex >= Node->OutputCount ) )
+		return false;
+	StringBuilder_Clear ( Expression );
+	if ( Node->InlineExpressionInShaderStage[Stage] == false )
+		return GetOutputSymbolName ( Expression, Node, OutputPinIndex, Stage );
+	if ( ( Node->OutputCount != 1 ) || ( OutputPinIndex != 0 ) )
+		return false;
+	if ( Node->Type == sgNodeType_Constant )
+		return AppendGLSLBody_Constant ( Expression, Node );
+	if ( Node->InputCount > SG_MAX_INPUTS )
+		return false;
+
+	StringBuilder Inputs[SG_MAX_INPUTS] = {0};
+	for ( unsigned Index = 0; Index < Node->InputCount; ++Index )
+		StringBuilder_Initialize ( &Inputs[Index] );
+
+	bool Result = true;
+	for ( unsigned Index = 0; Index < Node->InputCount; ++Index )
+		{
+		if ( GetInputExpression ( &Inputs[Index], Node, Index, Stage ) == false )
+			{
+			Result = false;
+			goto OnError;
+			}
+		}
+
+	switch ( Node->Type )
+		{
+		case sgNodeType_TextureSample:
+			Result = ( Node->InputCount == 2 ) && AppendGLSLFunctionCallExpression ( Expression, "texture", Inputs, Node->InputCount );
+			break;
+		case sgNodeType_Multiply:
+		case sgNodeType_Divide:
+		case sgNodeType_Add:
+		case sgNodeType_Subtract:
+			{
+			if ( Node->InputCount != 2 )
+				{
+				Result = false;
+				break;
+				}
+			char Operator = '\0';
+			switch ( Node->Type )
+				{
+				case sgNodeType_Multiply:
+					Operator = '*';
+					break;
+				case sgNodeType_Divide:
+					Operator = '/';
+					break;
+				case sgNodeType_Add:
+					Operator = '+';
+					break;
+				case sgNodeType_Subtract:
+					Operator = '-';
+					break;
+				default:
+					break;
+				}
+			Result = StringBuilder_Appendf ( Expression, "( %s %c %s )", Inputs[0].Data, Operator, Inputs[1].Data );
+			break;
+			}
+		case sgNodeType_Normalize:
+			Result = ( Node->InputCount == 1 ) && AppendGLSLFunctionCallExpression ( Expression, "normalize", Inputs, Node->InputCount );
+			break;
+		case sgNodeType_ComposeVec2:
+		case sgNodeType_ComposeVec3:
+		case sgNodeType_ComposeVec4:
+			Result = ( Node->InputCount >= 2 ) && ( Node->InputCount <= 4 ) &&
+			         AppendGLSLFunctionCallExpression ( Expression, sgValueTypeToGLSL ( Node->Outputs[0].ValueType ), Inputs, Node->InputCount );
+			break;
+		case sgNodeType_Swizzle:
+			Result = ( Node->InputCount == 1 ) &&
+			         StringBuilder_Appendf ( Expression, "( %s ).%s", Inputs[0].Data, Node->Swizzle );
+			break;
+		case sgNodeType_Mat3Cast:
+			Result = ( Node->InputCount == 1 ) && AppendGLSLFunctionCallExpression ( Expression, "mat3", Inputs, Node->InputCount );
+			break;
+		case sgNodeType_TBN:
+			Result = ( Node->InputCount == 3 ) &&
+			         StringBuilder_Appendf ( Expression, "mat3 ( normalize ( %s ), normalize ( %s ), normalize ( %s ) )",
+			                                  Inputs[1].Data, Inputs[2].Data, Inputs[0].Data );
+			break;
+		case sgNodeType_NormalMap:
+			Result = ( Node->InputCount == 2 ) &&
+			         StringBuilder_Appendf ( Expression, "normalize ( %s * normalize ( %s * 2.0 - 1.0 ) )",
+			                                  Inputs[0].Data, Inputs[1].Data );
+			break;
+		case sgNodeType_BlinnPhong:
+			Result = ( Node->InputCount == 6 ) &&
+			         AppendGLSLFunctionCallExpression ( Expression, "EvaluateLights", Inputs, Node->InputCount );
+			break;
+		case sgNodeType_Vec3ToVec4:
+			Result = ( Node->InputCount == 2 ) &&
+			         StringBuilder_Appendf ( Expression, "vec4 ( %s.xyz, %s )", Inputs[0].Data, Inputs[1].Data );
+			break;
+		case sgNodeType_FormMVP:
+			Result = ( Node->InputCount == 3 ) &&
+			         StringBuilder_Appendf ( Expression, "( %s * %s * %s )", Inputs[2].Data, Inputs[1].Data, Inputs[0].Data );
+			break;
+		default:
+			LOG_ERROR ( "Unsupported inlined node type '%s'", sgStringifyNodeType ( Node->Type ) );
+			Result = false;
+			break;
+		}
+
+OnError:
+	for ( unsigned Index = 0; Index < Node->InputCount; ++Index )
+		StringBuilder_Destroy ( &Inputs[Index] );
+	return Result;
+	}
 
 static bool AppendGLSLFloat ( StringBuilder *Body, const float Value )
 	{
@@ -173,7 +303,7 @@ bool AddGLSLBody_TextureSample ( StringBuilder *Body, const sgNode *Node, const 
 		goto OnError;
 	for ( unsigned InputIndex = 0; InputIndex < 2; ++InputIndex )
 		{
-		if ( GetInputSymbolName ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
+		if ( GetInputExpression ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
 			goto OnError;
 		}
 
@@ -190,7 +320,7 @@ OnError:
 	return Result;
 	}
 
-bool AddGLSLBody_Multiplication ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
+static bool AddGLSLBody_TwoOperandOperation ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage, const char Operation )
 	{
 	bool Result = false;
 	StringBuilder OutputSymbol = {0};
@@ -203,11 +333,11 @@ bool AddGLSLBody_Multiplication ( StringBuilder *Body, const sgNode *Node, const
 		goto OnError;
 	for ( unsigned InputIndex = 0; InputIndex < 2; ++InputIndex )
 		{
-		if ( GetInputSymbolName ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
+		if ( GetInputExpression ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
 			goto OnError;
 		}
 
-	if ( StringBuilder_Appendf ( Body, "	%s %s = %s * %s;\n", sgValueTypeToGLSL ( Node->Outputs[0].ValueType ), OutputSymbol.Data, InputSymbols[0].Data, InputSymbols[1].Data ) == false )
+	if ( StringBuilder_Appendf ( Body, "	%s %s = %s %c %s;\n", sgValueTypeToGLSL ( Node->Outputs[0].ValueType ), OutputSymbol.Data, InputSymbols[0].Data, Operation, InputSymbols[1].Data ) == false )
 		goto OnError;
 	Result = true;
 
@@ -220,34 +350,24 @@ OnError:
 	return Result;
 	}
 
+bool AddGLSLBody_Multiplication ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
+	{
+	return AddGLSLBody_TwoOperandOperation ( Body, Node, Stage, '*' );
+	}
+
+bool AddGLSLBody_Division ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
+	{
+	return AddGLSLBody_TwoOperandOperation ( Body, Node, Stage, '/' );
+	}
+
 bool AddGLSLBody_Addition ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
 	{
-	bool Result = false;
-	StringBuilder OutputSymbol = {0};
-	StringBuilder InputSymbols[2] = {0};
-	StringBuilder_Initialize ( &OutputSymbol );
-	for ( unsigned InputIndex = 0; InputIndex < 2; ++InputIndex )
-		StringBuilder_Initialize ( &InputSymbols[InputIndex] );
+	return AddGLSLBody_TwoOperandOperation ( Body, Node, Stage, '+' );
+	}
 
-	if ( GetOutputSymbolName ( &OutputSymbol, Node, 0, Stage ) == false )
-		goto OnError;
-	for ( unsigned InputIndex = 0; InputIndex < 2; ++InputIndex )
-		{
-		if ( GetInputSymbolName ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
-			goto OnError;
-		}
-
-	if ( StringBuilder_Appendf ( Body, "	%s %s = %s + %s;\n", sgValueTypeToGLSL ( Node->Outputs[0].ValueType ), OutputSymbol.Data, InputSymbols[0].Data, InputSymbols[1].Data ) == false )
-		goto OnError;
-	Result = true;
-
-OnError:
-	StringBuilder_Destroy ( &OutputSymbol );
-	for ( unsigned InputIndex = 0; InputIndex < 2; ++InputIndex )
-		{
-		StringBuilder_Destroy ( &InputSymbols[InputIndex] );
-		}
-	return Result;
+bool AddGLSLBody_Subtraction ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
+	{
+	return AddGLSLBody_TwoOperandOperation ( Body, Node, Stage, '-' );
 	}
 
 bool AddGLSLBody_Normalize ( StringBuilder *Body, const sgNode *Node, const sgShaderStage Stage )
@@ -259,7 +379,7 @@ bool AddGLSLBody_Normalize ( StringBuilder *Body, const sgNode *Node, const sgSh
 	StringBuilder_Initialize ( &Input1 );
 	if ( GetOutputSymbolName ( &OutputSymbol, Node, 0, Stage ) == false )
 		goto OnError;
-	if ( GetInputSymbolName ( &Input1, Node, 0, Stage ) == false )
+	if ( GetInputExpression ( &Input1, Node, 0, Stage ) == false )
 		goto OnError;
 	if ( StringBuilder_Appendf ( Body, "	%s %s = normalize ( %s );\n", sgValueTypeToGLSL ( Node->Outputs[0].ValueType ), OutputSymbol.Data, Input1.Data ) == false )
 		goto OnError;
@@ -284,7 +404,7 @@ bool AddGLSLBody_ComposeVec ( StringBuilder *Body, const sgNode *Node, const sgS
 		goto OnError;
 	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
 		{
-		if ( GetInputSymbolName ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
+		if ( GetInputExpression ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
 			goto OnError;
 		}
 
@@ -327,7 +447,7 @@ bool AddGLSLBody_Swizzle ( StringBuilder *Body, const sgNode *Node, const sgShad
 	if ( GetOutputSymbolName ( &OutputSymbol, Node, 0, Stage ) == false )
 		goto OnError;
 
-	if ( GetInputSymbolName ( &InputSymbol, Node, 0, Stage ) == false )
+	if ( GetInputExpression ( &InputSymbol, Node, 0, Stage ) == false )
 		goto OnError;
 
 	if ( StringBuilder_Appendf ( Body, "	%s %s = %s.%s;\n", sgValueTypeToGLSL ( Node->Outputs[0].ValueType ), OutputSymbol.Data, InputSymbol.Data, Node->Swizzle ) == false )
@@ -351,7 +471,7 @@ bool AddGLSLBody_Mat3Cast ( StringBuilder *Body, const sgNode *Node, const sgSha
 	if ( GetOutputSymbolName ( &OutputSymbol, Node, 0, Stage ) == false )
 		goto OnError;
 
-	if ( GetInputSymbolName ( &InputSymbol, Node, 0, Stage ) == false )
+	if ( GetInputExpression ( &InputSymbol, Node, 0, Stage ) == false )
 		goto OnError;
 
 	if ( StringBuilder_Appendf ( Body, "	mat3 %s = mat3 ( %s );\n", OutputSymbol.Data, InputSymbol.Data ) == false )
@@ -433,7 +553,7 @@ bool AddGLSLBody_Skinning ( StringBuilder *Body, const sgNode *Node, const sgSha
 
 	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
 		{
-		if ( GetInputSymbolName ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
+		if ( GetInputExpression ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
 			goto OnError;
 		}
 
@@ -479,7 +599,7 @@ bool AddGLSLBody_TBN ( StringBuilder *Body, const sgNode *Node, const sgShaderSt
 
 	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
 		{
-		if ( GetInputSymbolName ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
+		if ( GetInputExpression ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
 			goto OnError;
 		}
 
@@ -513,7 +633,7 @@ bool AddGLSLBody_NormalMap ( StringBuilder *Body, const sgNode *Node, const sgSh
 
 	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
 		{
-		if ( GetInputSymbolName ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
+		if ( GetInputExpression ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
 			goto OnError;
 		}
 
@@ -567,7 +687,7 @@ bool AddGLSLBody_BlinnPhong ( StringBuilder *Body, const sgNode *Node, const sgS
 
 	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
 		{
-		if ( GetInputSymbolName ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
+		if ( GetInputExpression ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
 			goto OnError;
 		}
 
@@ -605,7 +725,7 @@ bool AddGLSLBody_VertexPosition ( StringBuilder *Body, const sgNode *Node, const
 
 	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
 		{
-		if ( GetInputSymbolName ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
+		if ( GetInputExpression ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
 			goto OnError;
 		}
 
@@ -635,7 +755,7 @@ bool AddGLSLBody_FragmentColor ( StringBuilder *Body, const sgNode *Node, const 
 
 	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
 		{
-		if ( GetInputSymbolName ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
+		if ( GetInputExpression ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
 			goto OnError;
 		}
 
@@ -664,7 +784,7 @@ bool AddGLSLBody_Vec3ToVec4 ( StringBuilder *Body, const sgNode *Node, const sgS
 
 	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
 		{
-		if ( GetInputSymbolName ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
+		if ( GetInputExpression ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
 			goto OnError;
 		}
 
@@ -692,7 +812,7 @@ bool AddGLSLBody_FormMVP ( StringBuilder *Body, const sgNode *Node, const sgShad
 
 	for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
 		{
-		if ( GetInputSymbolName ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
+		if ( GetInputExpression ( &InputSymbols[InputIndex], Node, InputIndex, Stage ) == false )
 			goto OnError;
 		}
 

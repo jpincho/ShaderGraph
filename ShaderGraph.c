@@ -57,11 +57,6 @@ sgNodeHandle sgAddAttribute ( const sgGraphHandle GraphHandle, const char *Name,
 	sgGraph *Graph = GetGraphFromHandle ( GraphHandle );
 	if ( ( Graph == NULL ) || ( Name == NULL ) || ( Name[0] == '\0' ) || ( Type == sgValueType_Void ) )
 		return sgNodeHandle_Invalid;
-	if ( IsTakenShaderName ( Graph, Name, NULL ) )
-		{
-		LOG_ERROR ( "Shader name '%s' is already used", Name );
-		return sgNodeHandle_Invalid;
-		}
 	sgNode *Node = CreateNode ( Graph, Name, sgNodeType_Attribute );
 	if ( Node == NULL )
 		return sgNodeHandle_Invalid;
@@ -75,11 +70,6 @@ sgNodeHandle sgAddUniform ( const sgGraphHandle GraphHandle, const char *Name, c
 	sgGraph *Graph = GetGraphFromHandle ( GraphHandle );
 	if ( ( Graph == NULL ) || ( Name == NULL ) || ( Name[0] == '\0' ) || ( Type == sgValueType_Void ) )
 		return sgNodeHandle_Invalid;
-	if ( IsTakenShaderName ( Graph, Name, NULL ) )
-		{
-		LOG_ERROR ( "Shader name '%s' is already used", Name );
-		return sgNodeHandle_Invalid;
-		}
 	sgNode *Node = CreateNode ( Graph, Name, sgNodeType_Uniform );
 	if ( Node == NULL )
 		return sgNodeHandle_Invalid;
@@ -93,11 +83,6 @@ sgNodeHandle sgAddUniformArray ( const sgGraphHandle GraphHandle, const char *Na
 	sgGraph *Graph = GetGraphFromHandle ( GraphHandle );
 	if ( ( Graph == NULL ) || ( Name == NULL ) || ( Name[0] == '\0' ) || ( Type == sgValueType_Void ) || ( Count == 0 ) )
 		return sgNodeHandle_Invalid;
-	if ( IsTakenShaderName ( Graph, Name, NULL ) )
-		{
-		LOG_ERROR ( "Shader name '%s' is already used", Name );
-		return sgNodeHandle_Invalid;
-		}
 	sgNode *Node = CreateNode ( Graph, Name, sgNodeType_Uniform );
 	if ( Node == NULL )
 		return sgNodeHandle_Invalid;
@@ -874,6 +859,40 @@ bool sgValidateGraph ( const sgGraphHandle GraphHandle )
 	if ( IsValid == false )
 		return false;
 
+	for ( unsigned NodeIndex = 0; NodeIndex < Graph->Nodes.Count; ++NodeIndex )
+		{
+		sgNode *Node = ( sgNode* ) PointerArray_Get ( &Graph->Nodes, NodeIndex );
+		for ( unsigned InputIndex = 0; InputIndex < Node->InputCount; ++InputIndex )
+			{
+			if ( Node->Inputs[InputIndex].InputConnection == NULL )
+				{
+				LOG_ERROR ( "Unconnected input at node" );
+				return false;
+				}
+			if ( Node->Inputs[InputIndex].InputConnection->InputNode != Node )
+				{
+				LOG_ERROR ( "Connection input node does not match owning node" );
+				return false;
+				}
+			}
+		for ( unsigned OutputIndex = 0; OutputIndex < Node->OutputCount; ++OutputIndex )
+			{
+			/*if ( Node->Outputs[OutputIndex].InputConnection == NULL )
+				{
+				LOG_ERROR ( "Unconnected output at node" );
+				return false;
+				}*/
+			for ( unsigned ConnectionIndex = 0; ConnectionIndex < Node->Outputs[OutputIndex].OutputConnections.Count; ++ConnectionIndex )
+				{
+				sgConnection *Connection = ( sgConnection * ) PointerArray_Get ( &Node->Outputs[OutputIndex].OutputConnections, ConnectionIndex );
+				if ( Connection->OutputNode != Node )
+					{
+					LOG_ERROR ( "Connection output node does not match owning node" );
+					return false;
+					}
+				}
+			}
+		}
 	ClearVisitingStates ( Graph );
 	if ( ValidateReachableSubgraph ( GetNodeFromHandle ( Graph->VertexPositionNode ) ) == false )
 		IsValid = false;
@@ -896,7 +915,9 @@ const char *sgStringifyNodeType ( const sgNodeType Value )
 			STRINGIFY ( Constant );
 			STRINGIFY ( TextureSample );
 			STRINGIFY ( Multiply );
+			STRINGIFY ( Divide );
 			STRINGIFY ( Add );
+			STRINGIFY ( Subtract );
 			STRINGIFY ( Normalize );
 			STRINGIFY ( ComposeVec2 );
 			STRINGIFY ( ComposeVec3 );
